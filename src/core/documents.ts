@@ -5,6 +5,9 @@ export interface DocumentEntry {
   state: Status | 'unchanged';
   /** Vị trí trong danh sách file thay đổi; null nếu file không đổi */
   index: number | null;
+  /** Đường dẫn của chính file này ở bản kia; null nếu bản kia không có */
+  other: string | null;
+  duplicate?: boolean;
 }
 
 /** Các file cùng tên tài liệu, dù nằm ở folder khác nhau hay là bản tải trùng. */
@@ -35,19 +38,19 @@ export function groupDocuments(files: FileDiff[], unchanged: UnchangedFile[]): D
     }
     groups.get(key)![side].push(entry);
   };
-  files.forEach(({ oldPath, newPath, status }, index) => {
+  files.forEach(({ oldPath, newPath, status, duplicate }, index) => {
     // Cặp file đã đổi tên vẫn nằm chung một tài liệu, theo tên mới
     if (oldPath && newPath && documentName(oldPath).toLowerCase() !== documentName(newPath).toLowerCase()) {
-      add('after', { path: newPath, state: status, index }, true);
-      groups.get(documentName(newPath).toLowerCase())!.before.push({ path: oldPath, state: status, index });
+      add('after', { path: newPath, state: status, index, other: oldPath }, true);
+      groups.get(documentName(newPath).toLowerCase())!.before.push({ path: oldPath, state: status, index, other: newPath });
       return;
     }
-    if (oldPath) add('before', { path: oldPath, state: status, index }, true);
-    if (newPath) add('after', { path: newPath, state: status, index }, true);
+    if (oldPath) add('before', { path: oldPath, state: status, index, other: newPath, duplicate }, true);
+    if (newPath) add('after', { path: newPath, state: status, index, other: oldPath }, true);
   });
   for (const { oldPath, newPath } of unchanged) {
-    add('before', { path: oldPath, state: 'unchanged', index: null }, false);
-    add('after', { path: newPath, state: 'unchanged', index: null }, false);
+    add('before', { path: oldPath, state: 'unchanged', index: null, other: newPath }, false);
+    add('after', { path: newPath, state: 'unchanged', index: null, other: oldPath }, false);
   }
   const result = [...groups.values()].sort((a, b) => compareText(a.name, b.name));
   for (const group of result)

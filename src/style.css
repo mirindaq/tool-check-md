@@ -262,7 +262,9 @@ input[type=search] { width: 100%; padding: 5px 10px; border: 1px solid var(--lin
 .doc-side { display: grid; grid-template-columns: 42px minmax(0, 1fr); padding-left: 6px; }
 .doc-label { padding-top: 5px; color: var(--muted); font-size: 12px; }
 .tree .doc-file { display: flex; gap: 6px; padding: 3px 6px; font-size: 13px; }
-.doc-file .name small { display: block; overflow: hidden; color: var(--muted); font-size: 11.5px; font-weight: 400; text-overflow: ellipsis; }
+.doc-file .name small { display: block; overflow: hidden; color: var(--muted); font-size: 11.5px; font-weight: 400; overflow-wrap: anywhere; white-space: normal; }
+.doc-file .name .used { color: var(--add-text); }
+.doc-file .name .differs { color: var(--del-text); }
 .doc-file.off { color: var(--muted); }
 .doc-file .name { flex: 1; }
 .doc-file .deleted { color: var(--del-text); }

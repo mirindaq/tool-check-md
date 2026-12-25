@@ -28,4 +28,20 @@ describe('gom theo tài liệu', () => {
       ['T', [], ['T/T.md:added']],
     ]);
   });
+
+  it('hai file trùng tên ở bản trước: biết bản sau dùng file nào, file bỏ có giống không', () => {
+    const text = (x: string) => `# Quy trình\n\nNội dung chung của tài liệu này.\n${x}\n`;
+    const run = (dropped: string) => {
+      const { files, unchanged } = compare({
+        id: 1, ignoreWhitespace: false,
+        before: [folder({ 'A/A.md': dropped, 'T/A/A.md': text('bản mới'), 'Z/Z.md': 'z\n' })],
+        after: [folder({ 'A.md': text('bản mới'), 'Z/Z.md': 'z\n' })],
+      }).comparison!;
+      return groupDocuments(files, unchanged)[0];
+    };
+    const differs = run(text('bản cũ hơn'));
+    expect(differs.before.map((e) => [e.path, e.other, !!e.duplicate])).toEqual([['A/A.md', null, false], ['T/A/A.md', 'A.md', false]]);
+    expect(differs.after.map((e) => [e.path, e.other, e.state])).toEqual([['A.md', 'T/A/A.md', 'unchanged']]);
+    expect(run(text('bản mới')).before.map((e) => !!e.duplicate)).toEqual([true, false]);
+  });
 });

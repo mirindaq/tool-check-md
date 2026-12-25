@@ -74,6 +74,8 @@ export interface Span {
 }
 
 interface FileDiffBase {
+  /** File bị xóa mà bản sau vẫn còn một file cùng tên tài liệu, nội dung y hệt */
+  duplicate?: boolean;
   status: Status;
   oldPath: string | null;
   newPath: string | null;

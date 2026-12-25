@@ -1,6 +1,7 @@
 import { diffPair } from './diff-file';
-import { alignRoots, pairDocs } from './pair';
-import type { CompareRequest, CompareResponse, FileDiff, UnchangedFile } from './types';
+import { documentName } from './documents';
+import { alignRoots, pairDocs, type Pair } from './pair';
+import type { CompareRequest, CompareResponse, Doc, FileDiff, UnchangedFile } from './types';
 import { byTreeOrder } from './order';
 import { readVersion } from './version';
 
@@ -20,5 +21,18 @@ export function compare(request: CompareRequest): CompareResponse {
     // Không có khác biệt thì chắc chắn có mặt ở cả hai bản
     else unchanged.push({ oldPath: pair.before!.path, newPath: pair.after!.path });
   }
+  markDuplicates(files, pairs, request.ignoreWhitespace);
   return { ...response, comparison: { files: files.sort(byTreeOrder), unchanged } };
+}
+
+function markDuplicates(files: FileDiff[], pairs: Pair[], ignoreWhitespace: boolean) {
+  const key = (doc: Doc) => `${doc.kind}/${documentName(doc.path).toLowerCase()}`;
+  const kept = new Map<string, Doc[]>();
+  for (const { after } of pairs) if (after) kept.set(key(after), [...(kept.get(key(after)) ?? []), after]);
+  const deleted = new Map(pairs.flatMap(({ before, after }) => (before && !after ? [[before.path, before]] : [])));
+  for (const file of files) {
+    if (file.status !== 'deleted') continue;
+    const before = deleted.get(file.oldPath!)!;
+    file.duplicate = (kept.get(key(before)) ?? []).some((after) => !diffPair({ before, after }, ignoreWhitespace));
+  }
 }
