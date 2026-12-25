@@ -1,13 +1,18 @@
+import { groupDocuments, type DocumentGroup } from '../core/documents';
 import type { Comparison, Status } from '../core/types';
 import type { ViewOptions } from './body';
 import { h, number } from './dom';
 import { FileView, STATUS } from './file-view';
 import { Notes, type Anchor, type Note } from './notes';
-import { renderTree } from './tree';
+import { renderDocuments } from './document-list';
+import { renderTree, type FileNav } from './tree';
 
 /** File sửa cần đọc kỹ nhất nên đứng trước, file xóa xuống cuối. */
 const REVIEW_ORDER: Status[] = ['modified', 'added', 'deleted'];
 const GROUP_TITLE: Record<Status, string> = { modified: 'File sửa', added: 'File mới', deleted: 'File bị xóa' };
+
+const NAV_VIEWS = { folder: 'Theo folder', document: 'Theo tài liệu' };
+type NavView = keyof typeof NAV_VIEWS;
 
 /** Phần trạng thái duyệt được giữ qua lần tải lại trang. */
 export interface ReviewState {
@@ -17,6 +22,7 @@ export interface ReviewState {
   current: string | null;
   notes: Note[];
   panelOpen: boolean;
+  navView: NavView;
 }
 
 /** Kết quả so sánh: cây file, nội dung thay đổi và danh sách góp ý. */
@@ -30,6 +36,8 @@ export class ResultView {
   private query = '';
   private viewed = new Set<string>();
   private panelOpen = false;
+  private navView: NavView = 'folder';
+  private documents: DocumentGroup[] = [];
   private options: ViewOptions | null = null;
   private notes = new Notes();
   /** File cần quay lại sau khi mở lại phiên */
@@ -40,7 +48,7 @@ export class ResultView {
   private pinned = false;
   private cleanup = new AbortController();
   private observer: IntersectionObserver | null = null;
-  private tree: ReturnType<typeof renderTree> | null = null;
+  private tree: FileNav | null = null;
 
   private toolbar = h('div', { class: 'toolbar' });
   private columns = h('div', { class: 'columns' });
@@ -78,6 +86,7 @@ export class ResultView {
       current: this.views[this.current]?.path ?? this.returnTo,
       notes: this.notes.export(),
       panelOpen: this.panelOpen,
+      navView: this.navView,
     };
   }
 
@@ -88,6 +97,7 @@ export class ResultView {
     this.returnTo = state.current ?? null;
     this.notes.import(state.notes ?? []);
     this.panelOpen = state.panelOpen ?? false;
+    this.navView = state.navView ?? 'folder';
   }
 
   get noteCount() {
@@ -121,10 +131,11 @@ export class ResultView {
     this.options = options;
     if (!files.length) {
       this.toolbar = h('div', { class: 'toolbar' }, this.menu(controls));
-      this.el.append(this.toolbar, h('p', { class: 'same' }, `Hai bản giống nhau. Đã so ${number(unchanged)} file.`));
+      this.el.append(this.toolbar, h('p', { class: 'same' }, `Hai bản giống nhau. Đã so ${number(unchanged.length)} file.`));
       return;
     }
     const ordered = REVIEW_ORDER.flatMap((status) => files.filter((f) => f.status === status));
+    this.documents = groupDocuments(ordered, unchanged);
     this.all = ordered.map((file) => new FileView(file, options, this.notes, (view, viewed) => this.markViewed(view, viewed)));
     for (const view of this.all) {
       if (this.viewed.has(view.path)) view.setViewed(true);
@@ -138,14 +149,14 @@ export class ResultView {
 
     const summary = h('p', { class: 'summary' },
       h('strong', {}, `${number(files.length)} file thay đổi`),
-      unchanged ? h('span', { class: 'muted' }, `${number(unchanged)} file không đổi`) : null);
+      unchanged.length ? h('span', { class: 'muted' }, `${number(unchanged.length)} file không đổi`) : null);
     this.toolbar = h('div', { class: 'toolbar' }, summary, h('div', { class: 'toolbar-end' }, this.progress, this.panelButton, this.menu(controls)));
     const hint = h('p', { class: 'keys' },
       h('kbd', {}, 'J'), ' ', h('kbd', {}, 'K'), ' chuyển file', h('br'),
       h('kbd', {}, 'V'), ' đã xem, sang file kế', h('br'),
       'Bấm số dòng để góp ý dòng đó');
     this.columns.replaceChildren(
-      ...(this.single ? [] : [h('aside', { class: 'side-nav' }, this.filters(), this.filterNote, this.treeSlot, hint)]),
+      ...(this.single ? [] : [h('aside', { class: 'side-nav' }, this.filters(), this.navSwitch(), this.filterNote, this.treeSlot, hint)]),
       h('div', { class: 'reading' }, this.fileList, this.endNote),
       this.panel,
     );
@@ -232,8 +243,7 @@ export class ResultView {
     this.filterNote.replaceChildren(
       ...(filtered ? [`Đang ẩn ${number(filtered)} file. `, h('button', { type: 'button', class: 'link', click: () => this.showAllFiles() }, 'Hiện hết')] : []),
     );
-    this.tree = views.length ? renderTree(views.map((v) => v.file), (index) => this.goTo(index, true)) : null;
-    this.treeSlot.replaceChildren(...(this.tree ? [this.tree.el] : []));
+    this.renderNav();
 
     const items: HTMLElement[] = [];
     const statuses = new Set(views.map((v) => v.file.status));
@@ -245,6 +255,35 @@ export class ResultView {
     this.fileList.replaceChildren(...(items.length ? items : [h('p', { class: 'same' }, 'Không có file nào khớp với bộ lọc.')]));
     this.drawProgress();
     if (views.length) this.startTracking();
+  }
+
+  private renderNav() {
+    const { views } = this;
+    const pick = (index: number) => this.goTo(index, true);
+    if (!views.length) this.tree = null;
+    else if (this.navView === 'folder') this.tree = renderTree(views.map((v) => v.file), pick);
+    else {
+      const shown = new Map(views.map((v, i) => [v, i]));
+      this.tree = renderDocuments(this.documents, (i) => shown.get(this.all[i]) ?? -1, pick);
+    }
+    this.treeSlot.replaceChildren(...(this.tree ? [this.tree.el] : []));
+  }
+
+  private navSwitch() {
+    const group = h('div', { class: 'segmented nav-switch', role: 'group', 'aria-label': 'Cách xếp danh sách file' });
+    for (const [view, label] of Object.entries(NAV_VIEWS) as [NavView, string][]) {
+      const button = h('button', { type: 'button', 'aria-pressed': String(view === this.navView) }, label);
+      button.addEventListener('click', () => {
+        this.navView = view;
+        for (const other of group.children) other.setAttribute('aria-pressed', String(other === button));
+        this.renderNav();
+        this.drawProgress();
+        this.tree?.setCurrent(this.current);
+        this.onState();
+      });
+      group.append(button);
+    }
+    return group;
   }
 
   private startTracking() {

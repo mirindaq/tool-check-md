@@ -6,6 +6,8 @@ Xem file markdown (`.md`) và Excel (`.xlsx`, `.xlsm`, `.xlsb`, `.xls`) đã tha
 
 Mở https://mirindaq.github.io/tool-check-md/ rồi thả bản trước và bản sau vào hai ô.
 
+Danh sách bên trái xem được theo folder, hoặc theo tài liệu: mỗi tên tài liệu một cụm, ghi rõ bản trước và bản sau có file nào.
+
 Góp ý được theo dòng, theo ô Excel hoặc cả file, rồi copy tất cả từ khung "Danh sách góp ý" để gửi. Phím `J` `K` chuyển file, `V` đánh dấu đã xem rồi sang file kế.
 
 Muốn dùng offline thì tự build:

@@ -16,7 +16,23 @@ function changeCount(file: FileDiff): string {
   );
 }
 
-export function renderTree(files: FileDiff[], onPick: (index: number) => void) {
+/** Cột trái: chọn file, đánh dấu tiến độ và file đang đọc. */
+export interface FileNav {
+  el: HTMLElement;
+  mark(index: number, viewed: boolean, notes: number): void;
+  setCurrent(index: number): void;
+}
+
+/** Tự cuộn trong khung: scrollIntoView sẽ cuộn lây cả trang. */
+export function keepVisible(box: HTMLElement, first: HTMLElement, last = first) {
+  const frame = box.getBoundingClientRect();
+  const top = first.getBoundingClientRect().top;
+  const { bottom } = last.getBoundingClientRect();
+  if (top < frame.top) box.scrollTop += top - frame.top;
+  else if (bottom > frame.bottom) box.scrollTop += bottom - frame.bottom;
+}
+
+export function renderTree(files: FileDiff[], onPick: (index: number) => void): FileNav {
   const root: Dir = { dirs: new Map(), files: [] };
   // Cây luôn xếp theo thư mục, dù danh sách duyệt xếp theo loại thay đổi
   const order = files.map((_, i) => i).sort((x, y) => byTreeOrder(files[x], files[y]));
@@ -81,11 +97,7 @@ export function renderTree(files: FileDiff[], onPick: (index: number) => void) {
     },
     setCurrent(index: number) {
       links.forEach((link, i) => link.toggleAttribute('aria-current', i === index));
-      // Tự cuộn trong cây: scrollIntoView sẽ cuộn lây cả trang
-      const link = links[index].getBoundingClientRect();
-      const box = el.getBoundingClientRect();
-      if (link.top < box.top) el.scrollTop += link.top - box.top;
-      else if (link.bottom > box.bottom) el.scrollTop += link.bottom - box.bottom;
+      keepVisible(el, links[index]);
     },
   };
 }

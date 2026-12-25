@@ -33,7 +33,7 @@ describe('ghép file', () => {
       [zip({ 'docs-v2/api/auth.md': 'b\n', 'docs-v2/README.md': 'same\n' })],
     );
     expect(outline(r)).toEqual([['modified', 'api/auth.md', 'api/auth.md']]);
-    expect(r.comparison!.unchanged).toBe(1);
+    expect(r.comparison!.unchanged).toHaveLength(1);
   });
 
   it('không nhầm folder thật là thư mục gốc', () => {
@@ -76,7 +76,8 @@ describe('ghép file', () => {
 
   it('chỉ đổi chỗ thì không tính là thay đổi', () => {
     const r = run([zip({ 'k.md': 'k\n', 'A-1/A-1.md': PROSE })], [zip({ 'k.md': 'k\n', 'A-1.md': PROSE })]);
-    expect(r.comparison).toEqual({ files: [], unchanged: 2 });
+    expect(r.comparison!.files).toEqual([]);
+    expect(r.comparison!.unchanged).toHaveLength(2);
   });
 
   it('xếp folder trước file, cùng thứ tự với cây', () => {

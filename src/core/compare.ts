@@ -1,6 +1,6 @@
 import { diffPair } from './diff-file';
 import { alignRoots, pairDocs } from './pair';
-import type { CompareRequest, CompareResponse } from './types';
+import type { CompareRequest, CompareResponse, FileDiff, UnchangedFile } from './types';
 import { byTreeOrder } from './order';
 import { readVersion } from './version';
 
@@ -12,9 +12,13 @@ export function compare(request: CompareRequest): CompareResponse {
   if (!ready) return { ...response, comparison: null };
 
   const pairs = pairDocs(...alignRoots(before, after));
-  const files = pairs
-    .map((pair) => diffPair(pair, request.ignoreWhitespace))
-    .filter((f) => f !== null)
-    .sort(byTreeOrder);
-  return { ...response, comparison: { files, unchanged: pairs.length - files.length } };
+  const files: FileDiff[] = [];
+  const unchanged: UnchangedFile[] = [];
+  for (const pair of pairs) {
+    const diff = diffPair(pair, request.ignoreWhitespace);
+    if (diff) files.push(diff);
+    // Không có khác biệt thì chắc chắn có mặt ở cả hai bản
+    else unchanged.push({ oldPath: pair.before!.path, newPath: pair.after!.path });
+  }
+  return { ...response, comparison: { files: files.sort(byTreeOrder), unchanged } };
 }

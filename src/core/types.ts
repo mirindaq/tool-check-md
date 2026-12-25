@@ -101,9 +101,14 @@ export interface ExcelDiff extends FileDiffBase {
 
 export type FileDiff = MarkdownDiff | ExcelDiff;
 
+export interface UnchangedFile {
+  oldPath: string;
+  newPath: string;
+}
+
 export interface Comparison {
   files: FileDiff[];
-  unchanged: number;
+  unchanged: UnchangedFile[];
 }
 
 export interface CompareRequest {

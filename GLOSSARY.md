@@ -16,6 +16,10 @@ _Avoid_: upload, input
 Một file ở Bản trước và một file ở Bản sau được coi là cùng một tài liệu.
 _Avoid_: match
 
+**Tài liệu**:
+Các file có cùng tên khi bỏ folder, đuôi file và phần đánh dấu bản sao như "(1)". Một tài liệu có thể gồm nhiều file ở mỗi Bản.
+_Avoid_: cụm, nhóm file
+
 **Đổi chỗ**:
 Cặp file có đường dẫn khác nhau, do đổi tên hoặc chuyển folder. Bản thân việc đổi chỗ không phải là thay đổi; chỉ khác biệt nội dung mới tính.
 _Avoid_: đổi tên, di chuyển, xóa + thêm mới

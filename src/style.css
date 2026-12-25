@@ -253,6 +253,22 @@ mark { color: inherit; border-radius: 3px; padding-block: 1px; -webkit-box-decor
 #result .filters { margin: 0; }
 input[type=search] { width: 100%; padding: 5px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); color: inherit; font: inherit; }
 
+/* Cột trái xếp theo tài liệu */
+.nav-switch { flex: none; }
+.nav-switch button { flex: 1; padding-inline: 4px; font-size: 13px; white-space: nowrap; }
+.documents details { padding-block: 6px; }
+.documents details + details { border-top: 1px solid var(--line); }
+.documents summary { color: var(--text); font-weight: 600; }
+.doc-side { display: grid; grid-template-columns: 42px minmax(0, 1fr); padding-left: 6px; }
+.doc-label { padding-top: 5px; color: var(--muted); font-size: 12px; }
+.tree .doc-file { display: flex; gap: 6px; padding: 3px 6px; font-size: 13px; }
+.doc-file .name small { display: block; overflow: hidden; color: var(--muted); font-size: 11.5px; font-weight: 400; text-overflow: ellipsis; }
+.doc-file.off { color: var(--muted); }
+.doc-file .name { flex: 1; }
+.doc-file .deleted { color: var(--del-text); }
+.doc-file .added { color: var(--add-text); }
+.doc-file .modified:not(.has-notes) { color: var(--warn); }
+
 /* Duyệt */
 .columns { grid-template-columns: minmax(200px, 250px) minmax(0, 1fr); padding-top: 16px; }
 .columns.with-panel { grid-template-columns: minmax(180px, 220px) minmax(0, 1fr) 290px; }
