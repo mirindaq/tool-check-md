@@ -19,13 +19,14 @@ npm run build
 
 Sau đó mở `dist/index.html`, bấm đúp là được, không cần server.
 
-## Lưu tạm
+## Lưu phiên
 
-Tải lại trang thì file, góp ý và dấu "Đã xem" vẫn còn. Tất cả nằm trong trình duyệt của người dùng, theo từng tab:
+Đóng trình duyệt rồi mở lại thì file, góp ý và dấu "Đã xem" vẫn còn, cho tới khi đổi file, bấm "Xóa phiên" hoặc xóa dữ liệu trình duyệt. Tất cả nằm trên máy người dùng:
 
-- Góp ý, tùy chọn: `sessionStorage`.
-- File: IndexedDB, mã hóa AES-256-GCM, chìa nằm ở `sessionStorage` nên đóng tab là không đọc lại được. Bản mã hóa còn sót được xóa ở lần mở tool sau.
-- Nút "Xóa phiên" xóa ngay tất cả.
+- Góp ý, tùy chọn: `localStorage`. File: IndexedDB, tối đa 300 MB mỗi phiên.
+- Ai dùng chung hồ sơ trình duyệt trên máy đó đều mở lại được. File có mã hóa nhưng chìa nằm cùng chỗ nên không ngăn được việc này. Dùng máy chung thì nhớ bấm "Xóa phiên".
+- Mỗi tab đang mở có phiên riêng. Tab mới mở lại phiên gần nhất mà không tab nào đang dùng.
+- Trình duyệt vẫn có thể tự dọn, ví dụ chế độ ẩn danh, hoặc Safari khi lâu không mở trang.
 
 ## So sánh Excel
 

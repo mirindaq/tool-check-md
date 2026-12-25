@@ -57,21 +57,21 @@ function saveState() {
 
 async function saveSources() {
   if (!session) return;
-  showSession('Đang lưu tạm…');
+  showSession('Đang lưu…');
   const saved = await session.saveSources({ before: before.sources, after: after.sources });
-  if (saved === 'saved') showSession('Đã lưu tạm trong tab này');
-  else if (saved === 'too-large') showSession('File trên 300 MB nên không lưu tạm được. Tải lại trang thì góp ý còn, file phải thả lại.');
-  else if (saved === 'failed') showSession('Trình duyệt không lưu tạm được file. Tải lại trang thì góp ý còn, file phải thả lại.');
+  if (saved === 'saved') showSession('Đã lưu trên máy này');
+  else if (saved === 'too-large') showSession('File trên 300 MB nên không lưu được. Lần sau mở lại, góp ý vẫn còn nhưng phải thả lại file.');
+  else if (saved === 'failed') showSession('Trình duyệt không lưu được file. Lần sau mở lại, góp ý vẫn còn nhưng phải thả lại file.');
 }
 
 function showSession(text?: string) {
   const inUse = before.sources.length > 0 || after.sources.length > 0 || result.noteCount > 0;
   document.querySelector<HTMLElement>('.session')!.hidden = !inUse;
-  if (!stateSaved) text = 'Trình duyệt không lưu tạm được góp ý. Hãy copy ra trước khi tải lại trang.';
+  if (!stateSaved) text = 'Trình duyệt không lưu được góp ý. Hãy copy ra trước khi đóng trang.';
   if (text !== undefined) $('session-status').textContent = text;
 }
 
-/** Mở lại phiên của tab này nếu vừa tải lại trang. */
+/** Mở lại phiên trước, kể cả sau khi đóng trình duyệt. */
 async function restoreSession() {
   const started = await Session.start();
   session = started.session;
@@ -107,7 +107,7 @@ $('clear-session').addEventListener('click', async () => {
     location.reload();
   } catch {
     session = closing;
-    showSession('Chưa xóa được bản lưu tạm. Hãy thử lại, hoặc xóa dữ liệu trang trong cài đặt trình duyệt.');
+    showSession('Chưa xóa được phiên. Hãy thử lại, hoặc xóa dữ liệu trang trong cài đặt trình duyệt.');
   }
 });
 

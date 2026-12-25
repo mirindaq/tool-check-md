@@ -29,5 +29,5 @@ _Avoid_: đổi tên, di chuyển, xóa + thêm mới
 _Avoid_: ô thay đổi
 
 **Phiên**:
-Toàn bộ việc đang làm trong một tab: hai Bản, góp ý, dấu đã xem. Sống qua lần tải lại trang và kết thúc khi đóng tab hoặc xóa phiên.
+Hai Bản cùng góp ý và dấu đã xem của một lần duyệt. Nằm lại trên máy sau khi đóng trình duyệt, kết thúc khi xóa phiên; đổi file thì phiên chuyển sang file mới.
 _Avoid_: lịch sử, tài khoản
