@@ -37,7 +37,7 @@ function display(cell: Cell | undefined, other: Cell | undefined): string {
 }
 
 function sheetSummary(s: SheetDiff): string {
-  if (s.status !== 'modified') return `${number(s.addedRows + s.deletedRows)} hàng`;
+  if (s.status !== 'modified') return `${number(s.rows.length)} hàng`;
   const parts: [number, string][] = [
     [s.changedCells, 'ô sửa'],
     [s.addedRows, 'hàng thêm'],
@@ -85,7 +85,7 @@ export class ExcelBody implements Body {
           'button',
           { type: 'button', class: sheet.status, 'aria-pressed': String(i === this.active), click: pick },
           sheet.name,
-          sheet.status === 'modified' ? null : h('span', { class: 'n' }, sheet.status === 'added' ? 'mới' : 'đã xóa'),
+          sheet.status === 'modified' || sheet.status === 'unchanged' ? null : h('span', { class: 'n' }, sheet.status === 'added' ? 'mới' : 'đã xóa'),
         ),
       );
     });

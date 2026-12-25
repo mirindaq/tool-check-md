@@ -271,6 +271,16 @@ input[type=search] { width: 100%; padding: 5px 10px; border: 1px solid var(--lin
 .doc-file .added { color: var(--add-text); }
 .doc-file .modified:not(.has-notes) { color: var(--warn); }
 
+/* Đọc file không đổi */
+.reader { width: min(1000px, calc(100vw - 32px)); max-width: none; max-height: calc(100vh - 48px); padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: inherit; }
+.reader[open] { display: flex; flex-direction: column; }
+.reader::backdrop { background: #00000073; }
+.reader > header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 18px; border-bottom: 1px solid var(--line); }
+.reader h2 { font-size: 16px; overflow-wrap: anywhere; }
+.reader-body { min-height: 0; overflow: auto; }
+.reader td.num.line::before { content: none; }
+.reader .detail .comment { display: none; }
+
 /* Duyệt */
 .columns { grid-template-columns: minmax(200px, 250px) minmax(0, 1fr); padding-top: 16px; }
 .columns.with-panel { grid-template-columns: minmax(180px, 220px) minmax(0, 1fr) 290px; }

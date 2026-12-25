@@ -1,7 +1,8 @@
 import { strToU8 } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import { compare } from '../src/core/compare';
+import { compare, comparePairs } from '../src/core/compare';
 import { documentName, groupDocuments } from '../src/core/documents';
+import { readDocument } from '../src/core/preview';
 import type { Source } from '../src/core/types';
 
 const folder = (files: Record<string, string>): Source => ({
@@ -43,5 +44,14 @@ describe('gom theo tài liệu', () => {
     expect(differs.before.map((e) => [e.path, e.other, !!e.duplicate])).toEqual([['A/A.md', null, false], ['T/A/A.md', 'A.md', false]]);
     expect(differs.after.map((e) => [e.path, e.other, e.state])).toEqual([['A.md', 'T/A/A.md', 'unchanged']]);
     expect(run(text('bản mới')).before.map((e) => !!e.duplicate)).toEqual([true, false]);
+  });
+
+  it('đọc được nguyên văn file không đổi ở cả hai bản', () => {
+    const { response, pairs } = comparePairs({ id: 1, ignoreWhitespace: false, before: [folder({ 'T/A.md': '# A\nmột\n', 'x.md': 'x\n' })], after: [folder({ 'A.md': '# A\nmột\n', 'x.md': 'y\n' })] });
+    expect(response.comparison!.unchanged).toEqual([{ oldPath: 'T/A.md', newPath: 'A.md' }]);
+    const expected = { kind: 'markdown', lines: ['# A', 'một'] };
+    expect(readDocument(pairs, 'before', 'T/A.md')).toMatchObject(expected);
+    expect(readDocument(pairs, 'after', 'A.md')).toMatchObject(expected);
+    expect(readDocument(pairs, 'after', 'T/A.md')).toBeNull();
   });
 });

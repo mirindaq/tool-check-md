@@ -57,7 +57,8 @@ export interface RowPair {
 export interface SheetDiff {
   name: string;
   oldName: string;
-  status: Status;
+  /** 'unchanged' chỉ dùng khi mở đọc nguyên một file không đổi */
+  status: Status | 'unchanged';
   columns: ColumnPair[];
   rows: RowPair[];
   changedCells: number;
@@ -126,3 +127,19 @@ export interface CompareResponse {
   after: SideReport;
   comparison: Comparison | null;
 }
+
+export type Side = 'before' | 'after';
+
+export type Preview =
+  | { kind: 'markdown'; path: string; lines: string[] }
+  | { kind: 'excel'; path: string; sheets: SheetDiff[]; error?: string };
+
+export interface ReadRequest {
+  /** Lần so sánh mà người dùng đang xem */
+  id: number;
+  side: Side;
+  path: string;
+}
+
+export type WorkerRequest = { compare: CompareRequest } | ReadRequest;
+export type WorkerResponse = { compared: CompareResponse } | { id: number; preview: Preview | null };

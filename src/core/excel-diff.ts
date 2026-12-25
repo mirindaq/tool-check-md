@@ -186,6 +186,24 @@ function diffSheet(before: Sheet, after: Sheet, ignoreWhitespace: boolean): Shee
   };
 }
 
+/** Một sheet không so với gì cả, để đọc nguyên văn. */
+export function plainSheet(sheet: Sheet): SheetDiff {
+  const { columns } = toGrid(sheet, false);
+  return {
+    name: sheet.name,
+    oldName: sheet.name,
+    status: 'unchanged',
+    columns: columns.map((c) => ({ a: c, b: c })),
+    rows: sheet.rows.map((row) => ({ a: row, b: row, changed: [] })),
+    changedCells: 0,
+    changedRows: 0,
+    addedRows: 0,
+    deletedRows: 0,
+    addedColumns: 0,
+    deletedColumns: 0,
+  };
+}
+
 function oneSided(sheet: Sheet, status: 'added' | 'deleted'): SheetDiff {
   const { columns } = toGrid(sheet, false);
   const added = status === 'added';

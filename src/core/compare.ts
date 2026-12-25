@@ -5,12 +5,14 @@ import type { CompareRequest, CompareResponse, Doc, FileDiff, UnchangedFile } fr
 import { byTreeOrder } from './order';
 import { readVersion } from './version';
 
-export function compare(request: CompareRequest): CompareResponse {
+export const compare = (request: CompareRequest): CompareResponse => comparePairs(request).response;
+
+export function comparePairs(request: CompareRequest): { response: CompareResponse; pairs: Pair[] } {
   const before = readVersion(request.before);
   const after = readVersion(request.after);
   const response = { id: request.id, before: before.report, after: after.report };
   const ready = [before, after].every((v) => v.docs.length && !v.report.errors.length);
-  if (!ready) return { ...response, comparison: null };
+  if (!ready) return { response: { ...response, comparison: null }, pairs: [] };
 
   const pairs = pairDocs(...alignRoots(before, after));
   const files: FileDiff[] = [];
@@ -22,7 +24,7 @@ export function compare(request: CompareRequest): CompareResponse {
     else unchanged.push({ oldPath: pair.before!.path, newPath: pair.after!.path });
   }
   markDuplicates(files, pairs, request.ignoreWhitespace);
-  return { ...response, comparison: { files: files.sort(byTreeOrder), unchanged } };
+  return { response: { ...response, comparison: { files: files.sort(byTreeOrder), unchanged } }, pairs };
 }
 
 function markDuplicates(files: FileDiff[], pairs: Pair[], ignoreWhitespace: boolean) {

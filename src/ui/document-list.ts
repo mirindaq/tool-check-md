@@ -1,3 +1,4 @@
+import type { Side } from '../core/types';
 import type { DocumentEntry, DocumentGroup } from '../core/documents';
 import { h, number } from './dom';
 import { keepVisible, type FileNav } from './tree';
@@ -15,7 +16,7 @@ function split(path: string): [folder: string, file: string] {
 const extension = (path: string) => path.split('.').pop()!.toLowerCase();
 
 /** Khi bản trước có nhiều file hoặc file bị đổi chỗ: nói rõ bản sau đang dùng file nào. */
-function origin(entry: DocumentEntry, side: 'before' | 'after', group: DocumentGroup) {
+function origin(entry: DocumentEntry, side: Side, group: DocumentGroup) {
   const several = group.before.length > 1;
   if (side === 'before') {
     if (entry.other !== null) return several ? h('small', { class: 'used' }, '✓ Bản sau dùng file này') : null;
@@ -31,12 +32,13 @@ function origin(entry: DocumentEntry, side: 'before' | 'after', group: DocumentG
 }
 
 /** Cột trái cho người không quen folder: mỗi tài liệu một cụm, ghi rõ bản trước và bản sau có file nào.
- *  `shown` đổi vị trí file trong cụm sang vị trí trong danh sách đang hiện, -1 nếu đang bị lọc. */
-export function renderDocuments(groups: DocumentGroup[], shown: (index: number) => number, onPick: (index: number) => void): FileNav {
+ *  `shown` đổi vị trí file trong cụm sang vị trí trong danh sách đang hiện, -1 nếu đang bị lọc.
+ *  File nào cũng bấm được: có thay đổi thì tới chỗ thay đổi, không thì mở ra đọc. */
+export function renderDocuments(groups: DocumentGroup[], shown: (index: number) => number, actions: { pick: (index: number) => void; read: (side: Side, path: string) => void }): FileNav {
   const links: HTMLButtonElement[][] = [];
   const states: { el: HTMLElement; text: string }[] = [];
 
-  const row = (entry: DocumentEntry, side: 'before' | 'after', group: DocumentGroup, folders: boolean) => {
+  const row = (entry: DocumentEntry, side: Side, group: DocumentGroup, folders: boolean) => {
     const [folder, file] = split(entry.path);
     const name = h('span', { class: 'name' }, file, folders ? h('small', {}, folder || OUTSIDE) : null, origin(entry, side, group));
     // Trạng thái chỉ ghi một lần: ở bản sau, hoặc ở bản trước nếu file đã bị xóa
@@ -44,23 +46,26 @@ export function renderDocuments(groups: DocumentGroup[], shown: (index: number) 
     const text = entry.duplicate ? 'bản trùng' : STATE[entry.state];
     const state = stated ? h('span', { class: `tree-count ${entry.duplicate ? 'duplicate' : entry.state}` }, text) : null;
     const index = entry.index === null ? -1 : shown(entry.index);
-    if (index < 0) return h('div', { class: 'doc-file off', title: entry.path }, name, state);
-    const link = h('button', { type: 'button', class: 'doc-file', title: entry.path, click: () => onPick(index) }, name, state);
+    const open = () => (entry.index === null ? actions.read(side, entry.path) : actions.pick(entry.index));
+    const link = h('button', { type: 'button', class: `doc-file${index < 0 ? ' off' : ''}`, title: entry.path, click: open }, name, state);
+    if (index < 0) return link;
     (links[index] ??= []).push(link);
     if (state) states[index] = { el: state, text };
     return link;
   };
 
-  const side = (label: string, entries: DocumentEntry[], key: 'before' | 'after', group: DocumentGroup, folders: boolean) => {
+  const side = (label: string, entries: DocumentEntry[], key: Side, group: DocumentGroup, folders: boolean) => {
     const changed = entries.filter((e) => e.index !== null);
     const same = entries.filter((e) => e.index === null);
-    const rest = same.length - UNCHANGED_SHOWN;
+    const rest = same.slice(UNCHANGED_SHOWN);
+    const more = h('button', { type: 'button', class: 'doc-file off' }, `Hiện thêm ${number(rest.length)} file không đổi`);
+    more.addEventListener('click', () => more.replaceWith(...rest.map((e) => row(e, key, group, folders))));
     return h('div', { class: 'doc-side' },
       h('span', { class: 'doc-label' }, label),
       h('div', {},
         ...[...changed, ...same.slice(0, UNCHANGED_SHOWN)].map((e) => row(e, key, group, folders)),
         entries.length ? null : h('div', { class: 'doc-file off' }, 'Không có'),
-        rest > 0 ? h('div', { class: 'doc-file off' }, `và ${number(rest)} file không đổi khác`) : null));
+        rest.length ? more : null));
   };
 
   const el = h('nav', { class: 'tree documents', 'aria-label': 'Tài liệu thay đổi' });

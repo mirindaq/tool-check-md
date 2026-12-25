@@ -1,10 +1,11 @@
 import { groupDocuments, type DocumentGroup } from '../core/documents';
-import type { Comparison, Status } from '../core/types';
+import type { Comparison, Preview, Side, Status } from '../core/types';
 import type { ViewOptions } from './body';
 import { h, number } from './dom';
 import { FileView, STATUS } from './file-view';
 import { Notes, type Anchor, type Note } from './notes';
 import { renderDocuments } from './document-list';
+import { openReader } from './reader';
 import { renderTree, type FileNav } from './tree';
 
 /** File sửa cần đọc kỹ nhất nên đứng trước, file xóa xuống cuối. */
@@ -59,7 +60,10 @@ export class ResultView {
   private progress = h('span', { class: 'progress' });
   private panelButton = h('button', { type: 'button', click: () => this.togglePanel() });
   private endNote = h('div', { class: 'end-note' });
+  private reader: HTMLDialogElement | null = null;
   onState: () => void = () => {};
+  /** Cần nội dung của một file không đổi; kết quả trả về qua `read` */
+  onRead: (side: Side, path: string) => void = () => {};
 
   constructor(private el: HTMLElement) {
     this.notes.onChange = (file) => {
@@ -109,7 +113,13 @@ export class ResultView {
     this.viewed.clear();
   }
 
+  read(preview: Preview) {
+    this.reader?.close();
+    this.reader = openReader(preview);
+  }
+
   clear() {
+    this.reader?.close();
     this.stopTracking();
     this.all = [];
     this.views = [];
@@ -264,7 +274,10 @@ export class ResultView {
     else if (this.navView === 'folder') this.tree = renderTree(views.map((v) => v.file), pick);
     else {
       const shown = new Map(views.map((v, i) => [v, i]));
-      this.tree = renderDocuments(this.documents, (i) => shown.get(this.all[i]) ?? -1, pick);
+      this.tree = renderDocuments(this.documents, (i) => shown.get(this.all[i]) ?? -1, {
+        pick: (i) => this.openFile(this.all[i]),
+        read: (side, path) => this.onRead(side, path),
+      });
     }
     this.treeSlot.replaceChildren(...(this.tree ? [this.tree.el] : []));
   }
@@ -413,13 +426,17 @@ export class ResultView {
   private jumpTo(anchor: Anchor) {
     const view = this.all.find((v) => v.path === anchor.file);
     if (!view) return;
-    if (!this.views.includes(view)) this.showAllFiles();
-    this.goTo(this.views.indexOf(view), true);
+    this.openFile(view);
     view.reveal(anchor.target);
   }
 
+  private openFile(view: FileView) {
+    if (!this.views.includes(view)) this.showAllFiles();
+    this.goTo(this.views.indexOf(view), true);
+  }
+
   private onKey(event: KeyboardEvent) {
-    if (!this.views.length || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!this.views.length || this.reader?.open || event.ctrlKey || event.metaKey || event.altKey) return;
     if ((event.target as Element).closest?.('input:not([type=checkbox]), textarea')) return;
     const key = event.key.toLowerCase();
     const view = this.views[this.current];

@@ -1,4 +1,4 @@
-import type { CompareRequest, CompareResponse } from './core/types';
+import type { CompareRequest, CompareResponse, WorkerRequest, WorkerResponse } from './core/types';
 import './style.css';
 import type { Layout, ViewOptions } from './ui/body';
 import { Session } from './session/session';
@@ -23,7 +23,10 @@ let worker = startWorker();
 
 function startWorker() {
   const w = new CompareWorker();
-  w.onmessage = (event: MessageEvent<CompareResponse>) => receive(event.data);
+  w.onmessage = ({ data }: MessageEvent<WorkerResponse>) => {
+    if ('compared' in data) receive(data.compared);
+    else if (data.id === requestId && data.preview) result.read(data.preview);
+  };
   w.onerror = () => {
     status.textContent = 'So sánh bị lỗi, có thể do dữ liệu quá lớn. Hãy thử với ít file hơn.';
     worker.terminate();
@@ -120,6 +123,8 @@ function changeSources() {
   void saveSources();
 }
 
+const send = (request: WorkerRequest) => worker.postMessage(request);
+
 function refresh() {
   requestId++;
   if (!before.sources.length || !after.sources.length) {
@@ -135,7 +140,7 @@ function refresh() {
     after: after.sources,
     ignoreWhitespace: options.ignoreWhitespace,
   };
-  worker.postMessage(request);
+  send({ compare: request });
 }
 
 function receive(response: CompareResponse) {
@@ -182,6 +187,7 @@ function syncControls() {
 syncControls();
 
 result.onState = saveState;
+result.onRead = (side, path) => send({ id: requestId, side, path });
 void restoreSession();
 
 // Thả trượt ra ngoài hai ô thì trình duyệt không được mở file đó thay cho trang
