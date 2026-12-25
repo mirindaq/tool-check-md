@@ -21,7 +21,7 @@ export interface SideReport {
   errors: string[];
 }
 
-export type Status = 'added' | 'modified' | 'deleted' | 'renamed';
+export type Status = 'added' | 'modified' | 'deleted';
 
 /** Đoạn dòng liên tiếp [a0,a1) ở Bản trước ứng với [b0,b1) ở Bản sau. */
 export interface Block {

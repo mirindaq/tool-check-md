@@ -16,6 +16,6 @@ _Avoid_: upload, input
 Một file ở Bản trước và một file ở Bản sau được coi là cùng một tài liệu.
 _Avoid_: match
 
-**Đổi tên**:
-Trạng thái của Cặp file có đường dẫn khác nhau nhưng nội dung giống hoặc gần giống nhau; bao gồm cả di chuyển sang folder khác.
-_Avoid_: xóa + thêm mới, di chuyển
+**Đổi chỗ**:
+Cặp file có đường dẫn khác nhau, do đổi tên hoặc chuyển folder. Bản thân việc đổi chỗ không phải là thay đổi; chỉ khác biệt nội dung mới tính.
+_Avoid_: đổi tên, di chuyển, xóa + thêm mới

@@ -71,9 +71,10 @@ export function diffPair(pair: Pair, ignoreWhitespace: boolean): FileDiff | null
   const newPath = pair.after?.path ?? null;
   const changed = blocks.filter((b) => !b.equal);
 
-  if (oldPath === newPath && !changed.length) return null;
+  // Chỉ đổi đường dẫn thì không tính là thay đổi
+  if (pair.before && pair.after && !changed.length) return null;
   return {
-    status: oldPath === null ? 'added' : newPath === null ? 'deleted' : oldPath !== newPath ? 'renamed' : 'modified',
+    status: oldPath === null ? 'added' : newPath === null ? 'deleted' : 'modified',
     oldPath,
     newPath,
     before,

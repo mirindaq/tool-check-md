@@ -16,7 +16,6 @@ export const STATUS = {
   added: { label: 'Thêm', mark: '+' },
   modified: { label: 'Sửa', mark: '•' },
   deleted: { label: 'Xóa', mark: '−' },
-  renamed: { label: 'Đổi tên', mark: '→' },
 };
 
 interface Row {
@@ -62,6 +61,7 @@ export class FileView {
   ) {
     const status = STATUS[file.status];
     const path = file.newPath ?? file.oldPath!;
+    const moved = file.status === 'modified' && file.oldPath !== file.newPath;
     this.toggle = h('button', { type: 'button', class: 'toggle', 'aria-expanded': 'true', 'aria-label': `Gập hoặc mở ${path}`, click: () => this.setOpen(!this.open) });
     this.el = h(
       'article',
@@ -71,7 +71,7 @@ export class FileView {
         {},
         this.toggle,
         h('span', { class: `badge ${file.status}` }, status.label),
-        h('h3', {}, file.status === 'renamed' ? `${file.oldPath} → ${file.newPath}` : path),
+        h('h3', { title: moved ? `Bản trước: ${file.oldPath}` : undefined }, path),
         h('span', { class: 'stat' }, h('span', { class: 'plus' }, `+${number(file.additions)}`), ' ', h('span', { class: 'minus' }, `−${number(file.deletions)}`)),
       ),
       this.body,
@@ -122,8 +122,7 @@ export class FileView {
       return;
     }
     if (!changed) {
-      const message = file.status === 'renamed' ? 'Chỉ đổi đường dẫn, nội dung giữ nguyên.' : 'File rỗng.';
-      this.body.replaceChildren(h('p', { class: 'note' }, message));
+      this.body.replaceChildren(h('p', { class: 'note' }, 'File rỗng.'));
       return;
     }
     const oneSided = file.status === 'added' || file.status === 'deleted';

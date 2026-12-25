@@ -59,19 +59,24 @@ describe('ghép file', () => {
 
   it('luôn ghép khi mỗi bên có một file', () => {
     expect(outline(run([file('v1.md', 'cũ\n')], [file('final.md', 'khác hẳn\n')]))).toEqual([
-      ['renamed', 'v1.md', 'final.md'],
+      ['modified', 'v1.md', 'final.md'],
     ]);
   });
 
-  it('nhận ra đổi tên dù sửa vài chữ, và không ghép file khác nội dung', () => {
+  it('nhận ra file đổi chỗ dù sửa vài chữ, và không ghép file khác nội dung', () => {
     const keep = { 'keep.md': 'k\n' };
     const moved = run(
       [zip({ ...keep, 'old/setup.md': PROSE })],
       [zip({ ...keep, 'new/install.md': PROSE.replace('ba bước', 'bốn bước') })],
     );
-    expect(outline(moved)).toEqual([['renamed', 'old/setup.md', 'new/install.md']]);
+    expect(outline(moved)).toEqual([['modified', 'old/setup.md', 'new/install.md']]);
     const unrelated = run([zip({ ...keep, 'x.md': PROSE })], [zip({ ...keep, 'y.md': 'Chuyện khác hẳn, không liên quan.\n' })]);
     expect(outline(unrelated)!.map((f) => f[0]).sort()).toEqual(['added', 'deleted']);
+  });
+
+  it('chỉ đổi chỗ thì không tính là thay đổi', () => {
+    const r = run([zip({ 'k.md': 'k\n', 'A-1/A-1.md': PROSE })], [zip({ 'k.md': 'k\n', 'A-1.md': PROSE })]);
+    expect(r.comparison).toEqual({ files: [], unchanged: 2 });
   });
 
   it('xếp folder trước file, cùng thứ tự với cây', () => {

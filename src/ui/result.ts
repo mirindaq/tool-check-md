@@ -1,29 +1,15 @@
-import type { Comparison, FileDiff } from '../core/types';
+import type { Comparison, Status } from '../core/types';
 import { h, number } from './dom';
-import { FileView, type ViewOptions } from './file-view';
+import { FileView, STATUS, type ViewOptions } from './file-view';
 import { renderTree } from './tree';
-
-const KINDS = {
-  added: 'Thêm',
-  modified: 'Sửa',
-  deleted: 'Xóa',
-  renamedEdited: 'Đổi tên + sửa',
-  renamedOnly: 'Chỉ đổi tên',
-};
-type Kind = keyof typeof KINDS;
-
-function kindOf(file: FileDiff): Kind {
-  if (file.status !== 'renamed') return file.status;
-  return file.additions || file.deletions ? 'renamedEdited' : 'renamedOnly';
-}
 
 export class ResultView {
   /** Mọi file thay đổi, kể cả file đang bị lọc */
   private all: FileView[] = [];
   /** Các file đang hiện, cùng thứ tự với cây */
   private views: FileView[] = [];
-  /** Giữ nguyên qua các lần so sánh. Chỉ đổi tên thì không có gì để đọc nên ẩn sẵn. */
-  private hiddenKinds = new Set<Kind>(['renamedOnly']);
+  /** Giữ nguyên qua các lần so sánh */
+  private hidden = new Set<Status>();
   private cleanup = new AbortController();
   private observer: IntersectionObserver | null = null;
   private toolbar = h('div', { class: 'toolbar' });
@@ -69,22 +55,22 @@ export class ResultView {
   }
 
   private filters() {
-    const counts = new Map<Kind, number>();
-    for (const { file } of this.all) counts.set(kindOf(file), (counts.get(kindOf(file)) ?? 0) + 1);
+    const counts = new Map<Status, number>();
+    for (const { file } of this.all) counts.set(file.status, (counts.get(file.status) ?? 0) + 1);
     const group = h('div', { class: 'filters', role: 'group', 'aria-label': 'Lọc theo loại thay đổi' });
-    for (const [kind, label] of Object.entries(KINDS) as [Kind, string][]) {
-      const count = counts.get(kind);
+    for (const status of Object.keys(STATUS) as Status[]) {
+      const count = counts.get(status);
       if (!count) continue;
       const button = h(
         'button',
-        { type: 'button', 'aria-pressed': String(!this.hiddenKinds.has(kind)) },
-        label,
+        { type: 'button', 'aria-pressed': String(!this.hidden.has(status)) },
+        STATUS[status].label,
         h('span', { class: 'n' }, number(count)),
       );
       button.addEventListener('click', () => {
-        const hide = !this.hiddenKinds.has(kind);
-        if (hide) this.hiddenKinds.add(kind);
-        else this.hiddenKinds.delete(kind);
+        const hide = !this.hidden.has(status);
+        if (hide) this.hidden.add(status);
+        else this.hidden.delete(status);
         button.setAttribute('aria-pressed', String(!hide));
         this.renderFiles();
       });
@@ -96,7 +82,7 @@ export class ResultView {
   /** Dựng cây và danh sách cho các file qua được bộ lọc. */
   private renderFiles() {
     this.stopTracking();
-    this.views = this.all.filter((v) => !this.hiddenKinds.has(kindOf(v.file)));
+    this.views = this.all.filter((v) => !this.hidden.has(v.file.status));
     const hidden = this.all.length - this.views.length;
     this.showing.textContent = hidden ? `đang ẩn ${number(hidden)}` : '';
     if (!this.views.length) {

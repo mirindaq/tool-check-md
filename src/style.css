@@ -101,12 +101,10 @@ main:has(#result:empty) .side:has(.hint) .pick { margin-top: 14px; }
 .mark.added, .badge.added { color: var(--add-text); }
 .mark.deleted, .badge.deleted { color: var(--del-text); }
 .mark.modified, .badge.modified { color: var(--warn); }
-.mark.renamed, .badge.renamed { color: var(--accent); }
 
 .badge.added { background: var(--add-num); }
 .badge.deleted { background: var(--del-num); }
 .badge.modified { background: var(--warn-soft); }
-.badge.renamed { background: var(--accent-soft); }
 
 .files { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 .file { border: 1px solid var(--line); border-radius: 10px; background: var(--bg); box-shadow: var(--shadow); scroll-margin-top: var(--toolbar); }
