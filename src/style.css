@@ -78,6 +78,12 @@ main:has(#result:empty) .side:has(.hint) .pick { margin-top: 14px; }
 .segmented button { border: 0; border-radius: 6px; padding: 3px 12px; background: none; color: var(--muted); }
 .segmented button:hover { color: var(--text); }
 .segmented [aria-pressed='true'], .segmented [aria-pressed='true']:hover { background: var(--bg); color: var(--text); font-weight: 600; box-shadow: var(--shadow); }
+.filters { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 14px; }
+.filters button { display: flex; gap: 7px; padding: 3px 12px; border-radius: 99px; font-size: 13px; }
+.filters .n { color: var(--muted); font-variant-numeric: tabular-nums; }
+.filters [aria-pressed='true'] { background: var(--accent-soft); border-color: var(--accent); }
+.filters [aria-pressed='false'] { border-style: dashed; background: none; color: var(--muted); }
+.filters [aria-pressed='false']:hover { background: var(--hover); }
 .plus { color: var(--add-text); }
 .minus { color: var(--del-text); }
 .plus, .minus { font-variant-numeric: tabular-nums; font-weight: 600; }

@@ -74,6 +74,12 @@ describe('ghép file', () => {
     expect(outline(unrelated)!.map((f) => f[0]).sort()).toEqual(['added', 'deleted']);
   });
 
+  it('xếp folder trước file, cùng thứ tự với cây', () => {
+    const paths = ['a.md', 'z/b.md', 'z/y/c.md', 'f10.md', 'f2.md'];
+    const make = (t: string) => zip(Object.fromEntries(paths.map((p) => [p, t])));
+    expect(outline(run([make('1')], [make('2')]))!.map((f) => f[2])).toEqual(['z/y/c.md', 'z/b.md', 'a.md', 'f2.md', 'f10.md']);
+  });
+
   it('ghép tên tiếng Việt NFD với NFC', () => {
     const r = run([folder('d', { ['tài liệu.md'.normalize('NFD')]: 'a\n', 'b.md': '' })], [folder('d', { 'tài liệu.md': 'a\n', 'b.md': '' })]);
     expect(outline(r)).toEqual([]);
