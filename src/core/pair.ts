@@ -1,7 +1,8 @@
 import { baseName } from './paths';
 import { tokenize } from './tokens';
 import type { Doc } from './types';
-import type { Version } from './version';
+import { decode, type Version } from './version';
+import { readWorkbook } from './workbook';
 
 const RENAME_THRESHOLD = 0.5;
 
@@ -52,9 +53,30 @@ function shingles(text: string) {
   return { counts, total };
 }
 
+const MAX_EXCEL_SAMPLE = 200_000;
+
+/** Nội dung dạng chữ để đo độ giống nhau; rỗng nếu file Excel không đọc được. */
+function textOf(doc: Doc): string {
+  if (doc.kind === 'markdown') return decode(doc.bytes).text;
+  try {
+    const parts: string[] = [];
+    let size = 0;
+    for (const sheet of readWorkbook(doc.bytes))
+      for (const row of sheet.rows) {
+        const line = row.cells.filter(Boolean).map((c) => c.raw ?? c.text).join('\t');
+        parts.push(line);
+        if ((size += line.length) > MAX_EXCEL_SAMPLE) return parts.join('\n');
+      }
+    return parts.join('\n');
+  } catch {
+    return '';
+  }
+}
+
 function findRenames(deleted: Doc[], added: Doc[]): [Doc, Doc][] {
   const candidates: { a: number; b: number; score: number }[] = [];
-  const olds = deleted.map((d) => shingles(d.text));
+  const oldTexts = deleted.map(textOf);
+  const olds = oldTexts.map(shingles);
   const index = new Map<number, [file: number, count: number][]>();
   olds.forEach(({ counts }, file) => {
     for (const [hash, count] of counts) {
@@ -65,7 +87,8 @@ function findRenames(deleted: Doc[], added: Doc[]): [Doc, Doc][] {
   });
 
   added.forEach((doc, b) => {
-    const { counts, total } = shingles(doc.text);
+    const text = textOf(doc);
+    const { counts, total } = shingles(text);
     const common = new Uint32Array(deleted.length);
     for (const [hash, count] of counts)
       for (const [file, oldCount] of index.get(hash) ?? []) common[file] += Math.min(count, oldCount);
@@ -73,7 +96,7 @@ function findRenames(deleted: Doc[], added: Doc[]): [Doc, Doc][] {
       if (!n) return;
       let score = n / Math.max(total, olds[a].total);
       if (score < RENAME_THRESHOLD) return;
-      if (deleted[a].text === doc.text) score += 1;
+      if (oldTexts[a] === text) score += 1;
       if (baseName(deleted[a].path) === baseName(doc.path)) score += 0.001;
       candidates.push({ a, b, score });
     });
@@ -93,7 +116,8 @@ function findRenames(deleted: Doc[], added: Doc[]): [Doc, Doc][] {
 }
 
 export function pairDocs(before: Doc[], after: Doc[]): Pair[] {
-  if (before.length === 1 && after.length === 1) return [{ before: before[0], after: after[0] }];
+  if (before.length === 1 && after.length === 1 && before[0].kind === after[0].kind)
+    return [{ before: before[0], after: after[0] }];
 
   const afterByPath = new Map(after.map((d) => [d.path, d]));
   const beforePaths = new Set(before.map((d) => d.path));
@@ -107,9 +131,14 @@ export function pairDocs(before: Doc[], after: Doc[]): Pair[] {
   const added = after.filter((d) => !beforePaths.has(d.path));
 
   const renamed = new Set<Doc>();
-  for (const [a, b] of findRenames(deleted, added)) {
-    pairs.push({ before: a, after: b });
-    renamed.add(a).add(b);
+  for (const kind of ['markdown', 'excel'] as const) {
+    const ofKind = (d: Doc) => d.kind === kind;
+    const [olds, news] = [deleted.filter(ofKind), added.filter(ofKind)];
+    if (!olds.length || !news.length) continue;
+    for (const [a, b] of findRenames(olds, news)) {
+      pairs.push({ before: a, after: b });
+      renamed.add(a).add(b);
+    }
   }
   for (const doc of deleted) if (!renamed.has(doc)) pairs.push({ before: doc, after: null });
   for (const doc of added) if (!renamed.has(doc)) pairs.push({ before: null, after: doc });

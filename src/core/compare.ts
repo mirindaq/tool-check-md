@@ -1,4 +1,4 @@
-import { diffPair } from './diff';
+import { diffPair } from './diff-file';
 import { alignRoots, pairDocs } from './pair';
 import type { CompareRequest, CompareResponse, FileDiff } from './types';
 import { readVersion } from './version';

@@ -1,17 +1,21 @@
 import type { CompareRequest, CompareResponse } from './core/types';
 import './style.css';
+import type { Layout, ViewOptions } from './ui/body';
 import { h } from './ui/dom';
-import type { Layout, ViewOptions } from './ui/file-view';
+
 import { ResultView } from './ui/result';
 import { Side } from './ui/side';
 import CompareWorker from './worker?worker&inline';
 
 const $ = (id: string) => document.getElementById(id)!;
 const status = $('status');
+const sides = document.querySelector<HTMLElement>('.sides')!;
+const changeButton = h('button', { type: 'button', class: 'change', hidden: true, click: () => setCompact(false) }, 'Đổi file');
+sides.append(changeButton);
 const result = new ResultView($('result'));
-const options: ViewOptions = { layout: 'split', ignoreWhitespace: false };
-const before = new Side($('before'), 'Bản trước', refresh);
-const after = new Side($('after'), 'Bản sau', refresh);
+const options: ViewOptions = { layout: 'split', ignoreWhitespace: false, excelView: 'grid' };
+const before = new Side($('before'), 'Bản trước', changeSources);
+const after = new Side($('after'), 'Bản sau', changeSources);
 
 let requestId = 0;
 let worker = startWorker();
@@ -27,11 +31,23 @@ function startWorker() {
   return w;
 }
 
+/** Có kết quả thì thu gọn phần chọn file, nhường chỗ cho nội dung cần xem. */
+function setCompact(compact: boolean) {
+  sides.classList.toggle('compact', compact);
+  changeButton.hidden = !compact;
+}
+
+function changeSources() {
+  result.resetViewed();
+  refresh();
+}
+
 function refresh() {
   requestId++;
   if (!before.sources.length || !after.sources.length) {
     result.clear();
     status.textContent = '';
+    setCompact(false);
     // Vẫn đọc bên đã có để báo số file và lỗi sớm
     if (!before.sources.length && !after.sources.length) return;
   } else status.textContent = 'Đang so sánh…';
@@ -49,8 +65,14 @@ function receive(response: CompareResponse) {
   before.setReport(before.sources.length ? response.before : null);
   after.setReport(after.sources.length ? response.after : null);
   status.textContent = '';
-  if (response.comparison) result.show(response.comparison, options, controls);
-  else result.clear();
+  const wasShowing = $('result').hasChildNodes();
+  if (response.comparison) {
+    if (!wasShowing) setCompact(true);
+    result.show(response.comparison, options, controls);
+  } else {
+    setCompact(false);
+    result.clear();
+  }
 }
 
 function layoutButton(layout: Layout, label: string) {

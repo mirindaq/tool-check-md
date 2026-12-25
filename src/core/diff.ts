@@ -1,7 +1,6 @@
 import { diffArrays } from 'diff';
 import { tokenize } from './tokens';
-import type { Block, FileDiff, TextLines } from './types';
-import type { Pair } from './pair';
+import type { Block, TextLines } from './types';
 
 const LINE_DIFF_TIMEOUT_MS = 3000;
 const WORD_DIFF_TIMEOUT_MS = 100;
@@ -23,8 +22,11 @@ function lineKeys({ lines, finalNewline }: TextLines, ignoreWhitespace: boolean)
 }
 
 export function diffLines(before: TextLines, after: TextLines, ignoreWhitespace: boolean) {
-  const a = lineKeys(before, ignoreWhitespace);
-  const b = lineKeys(after, ignoreWhitespace);
+  return diffKeys(lineKeys(before, ignoreWhitespace), lineKeys(after, ignoreWhitespace));
+}
+
+/** Diff hai dãy khóa; các block phủ kín cả hai dãy theo thứ tự. */
+export function diffKeys(a: string[], b: string[]) {
   let head = 0;
   while (head < a.length && head < b.length && a[head] === b[head]) head++;
   let tail = 0;
@@ -63,32 +65,10 @@ export function diffLines(before: TextLines, after: TextLines, ignoreWhitespace:
   return { blocks, approximate: !parts && midA.length > 0 && midB.length > 0 };
 }
 
-export function diffPair(pair: Pair, ignoreWhitespace: boolean): FileDiff | null {
-  const before = splitLines(pair.before?.text ?? '');
-  const after = splitLines(pair.after?.text ?? '');
-  const { blocks, approximate } = diffLines(before, after, ignoreWhitespace);
-  const oldPath = pair.before?.path ?? null;
-  const newPath = pair.after?.path ?? null;
-  const changed = blocks.filter((b) => !b.equal);
-
-  // Chỉ đổi đường dẫn thì không tính là thay đổi
-  if (pair.before && pair.after && !changed.length) return null;
-  return {
-    status: oldPath === null ? 'added' : newPath === null ? 'deleted' : 'modified',
-    oldPath,
-    newPath,
-    before,
-    after,
-    blocks,
-    approximate,
-    additions: changed.reduce((n, b) => n + b.b1 - b.b0, 0),
-    deletions: changed.reduce((n, b) => n + b.a1 - b.a0, 0),
-  };
-}
-
 const wordsOf = (line: string) => tokenize(line).filter((t) => t.trim());
 
-function similarity(a: string[], b: string[]): number {
+/** Tỉ lệ phần tử chung của hai danh sách, không kể thứ tự. */
+export function similarity(a: string[], b: string[]): number {
   if (!a.length || !b.length) return 0;
   const counts = new Map<string, number>();
   for (const w of a) counts.set(w, (counts.get(w) ?? 0) + 1);
@@ -104,35 +84,40 @@ function similarity(a: string[], b: string[]): number {
 }
 
 /**
- * Tìm dòng cũ nào được sửa thành dòng mới nào trong một đoạn thay đổi, giữ nguyên thứ tự.
- * Trả về chỉ số tương đối [a, b] của các dòng đủ giống nhau.
+ * Ghép phần tử của hai dãy, giữ nguyên thứ tự, sao cho tổng độ giống lớn nhất.
+ * Chỉ ghép cặp có độ giống từ `threshold`. Dãy quá dài thì chỉ so cùng vị trí.
  */
-export function alignLines(a: string[], b: string[]): [number, number][] {
-  const wa = a.map(wordsOf);
-  const wb = b.map(wordsOf);
-  const n = a.length;
-  const m = b.length;
+export function alignBy(
+  n: number,
+  m: number,
+  score: (i: number, j: number) => number,
+  threshold: number,
+): [number, number][] {
+  const pairs: [number, number][] = [];
   if (n * m > MAX_ALIGN_CELLS) {
-    const pairs: [number, number][] = [];
-    for (let i = 0; i < Math.min(n, m); i++)
-      if (similarity(wa[i], wb[i]) >= LINE_SIMILARITY) pairs.push([i, i]);
+    for (let i = 0; i < Math.min(n, m); i++) if (score(i, i) >= threshold) pairs.push([i, i]);
     return pairs;
   }
-
-  const sim = wa.map((x) => wb.map((y) => similarity(x, y)));
+  const sim = Array.from({ length: n }, (_, i) => Array.from({ length: m }, (_, j) => score(i, j)));
   const best = Array.from({ length: n + 1 }, () => new Float64Array(m + 1));
   for (let i = n - 1; i >= 0; i--)
     for (let j = m - 1; j >= 0; j--) {
-      const paired = sim[i][j] >= LINE_SIMILARITY ? sim[i][j] + best[i + 1][j + 1] : 0;
+      const paired = sim[i][j] >= threshold ? sim[i][j] + best[i + 1][j + 1] : 0;
       best[i][j] = Math.max(paired, best[i + 1][j], best[i][j + 1]);
     }
-  const pairs: [number, number][] = [];
   for (let i = 0, j = 0; i < n && j < m; ) {
-    if (sim[i][j] >= LINE_SIMILARITY && best[i][j] === sim[i][j] + best[i + 1][j + 1]) pairs.push([i++, j++]);
+    if (sim[i][j] >= threshold && best[i][j] === sim[i][j] + best[i + 1][j + 1]) pairs.push([i++, j++]);
     else if (best[i][j] === best[i + 1][j]) i++;
     else j++;
   }
   return pairs;
+}
+
+/** Tìm dòng cũ nào được sửa thành dòng mới nào trong một đoạn thay đổi. */
+export function alignLines(a: string[], b: string[]): [number, number][] {
+  const wa = a.map(wordsOf);
+  const wb = b.map(wordsOf);
+  return alignBy(a.length, b.length, (i, j) => similarity(wa[i], wb[j]), LINE_SIMILARITY);
 }
 
 export interface Span {

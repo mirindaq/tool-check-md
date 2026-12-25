@@ -59,7 +59,7 @@ export class Side {
       hidden: true,
       multiple: true,
       webkitdirectory: folder,
-      accept: folder ? undefined : '.md,.markdown,.zip',
+      accept: folder ? undefined : '.md,.markdown,.xlsx,.xlsm,.xlsb,.xls,.zip',
     });
     input.addEventListener('change', () => {
       if (input.files) void this.add(folder ? fromFolderPicker(input.files) : fromFilePicker(input.files));
@@ -86,10 +86,10 @@ export class Side {
         ),
       );
     }
-    const count = report && `${number(report.fileCount)} file md` + (report.skipped ? `, bỏ qua ${number(report.skipped)} file khác` : '');
+    const count = report && `${number(report.fileCount)} file` + (report.skipped ? `, bỏ qua ${number(report.skipped)} file khác` : '');
     this.el.replaceChildren(
       h('div', { class: 'side-head' }, h('h2', {}, this.title), h('span', { class: 'count' }, this.busy ? 'Đang đọc…' : count || '')),
-      this.sources.length ? list : h('p', { class: 'hint' }, 'Thả zip, folder hoặc file md vào đây'),
+      this.sources.length ? list : h('p', { class: 'hint' }, 'Thả file Excel, markdown, zip hoặc folder vào đây'),
       h('div', { class: 'pick' }, ...this.picker('Chọn file', false), ...this.picker('Chọn folder', true)),
       ...(report?.errors ?? []).map((m) => h('p', { class: 'error', role: 'alert' }, m)),
       ...[...this.notices, ...(report?.warnings ?? [])].map((m) => h('p', { class: 'warning' }, m)),

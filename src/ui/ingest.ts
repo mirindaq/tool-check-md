@@ -1,4 +1,4 @@
-import { isJunk, isJunkDir, isMarkdown, isZip } from '../core/paths';
+import { isDocument, isJunk, isJunkDir, isZip } from '../core/paths';
 import type { RawFile, Source } from '../core/types';
 
 export interface Ingested {
@@ -16,9 +16,9 @@ const read = async (file: File) => new Uint8Array(await file.arrayBuffer());
 async function fromFiles(files: File[]): Promise<Ingested> {
   const result: Ingested = { sources: [], notices: [] };
   for (const file of files) {
-    if (isMarkdown(file.name)) result.sources.push({ kind: 'file', name: file.name, bytes: await read(file) });
+    if (isDocument(file.name)) result.sources.push({ kind: 'file', name: file.name, bytes: await read(file) });
     else if (isZip(file.name)) result.sources.push({ kind: 'zip', name: file.name, bytes: await read(file) });
-    else result.notices.push(`Bỏ qua ${file.name}: chỉ nhận zip, folder hoặc file md.`);
+    else result.notices.push(`Bỏ qua ${file.name}: chỉ nhận zip, folder, file md hoặc Excel.`);
   }
   return result;
 }
@@ -29,7 +29,7 @@ async function toFolder(name: string, entries: LooseFile[]): Promise<Source> {
   let skipped = 0;
   for (const { path, file } of entries) {
     if (isJunk(path)) continue;
-    if (isMarkdown(path)) files.push({ path, bytes: await read(file) });
+    if (isDocument(path)) files.push({ path, bytes: await read(file) });
     else if (isZip(path)) nestedZips.push(path);
     else skipped++;
   }

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { compare } from '../src/core/compare';
 import { alignLines, diffWords } from '../src/core/diff';
 import { tokenize } from '../src/core/tokens';
-import type { Source } from '../src/core/types';
+import type { MarkdownDiff, Source } from '../src/core/types';
 
 type Tree = Record<string, string>;
 const zip = (tree: Tree, name = 'x.zip'): Source => ({
@@ -129,7 +129,7 @@ describe('diff dòng', () => {
   });
 
   it('các block phủ kín cả hai file theo thứ tự', () => {
-    const [f] = run([file('a.md', 'a\nb\nc\nd\ne\n')], [file('a.md', 'a\nB\nc\ne\nf\n')]).comparison!.files;
+    const [f] = run([file('a.md', 'a\nb\nc\nd\ne\n')], [file('a.md', 'a\nB\nc\ne\nf\n')]).comparison!.files as MarkdownDiff[];
     let a = 0;
     let b = 0;
     for (const block of f.blocks) {

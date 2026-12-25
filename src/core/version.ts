@@ -1,5 +1,5 @@
 import { unzipSync } from 'fflate';
-import { isJunk, isMarkdown, isZip, normalizePath } from './paths';
+import { isDocument, isExcel, isJunk, isZip, normalizePath } from './paths';
 import type { Doc, RawFile, SideReport, Source } from './types';
 
 const MAX_FILES = 1000;
@@ -29,7 +29,7 @@ function readZip(bytes: Uint8Array) {
   const entries = unzipSync(bytes, {
     filter: ({ name }) => {
       if (name.endsWith('/') || isJunk(name)) return false;
-      if (isMarkdown(name)) return true;
+      if (isDocument(name)) return true;
       if (isZip(name)) nestedZips.push(repairZipName(name));
       else skipped++;
       return false;
@@ -42,7 +42,7 @@ function readZip(bytes: Uint8Array) {
   return { files, skipped, nestedZips };
 }
 
-function decode(bytes: Uint8Array): { text: string; valid: boolean } {
+export function decode(bytes: Uint8Array): { text: string; valid: boolean } {
   if (bytes[0] === 0xff && bytes[1] === 0xfe)
     return { text: new TextDecoder('utf-16le').decode(bytes), valid: true };
   if (bytes[0] === 0xfe && bytes[1] === 0xff)
@@ -103,15 +103,15 @@ export function readVersion(sources: Source[]): Version {
     if (seen.has(path)) duplicates.add(path);
     seen.add(path);
     totalBytes += file.bytes.length;
-    const { text, valid } = decode(file.bytes);
-    if (!valid) badEncoding.push(path);
-    return { path, text };
+    if (isExcel(path)) return { path, kind: 'excel', bytes: file.bytes };
+    if (!decode(file.bytes).valid) badEncoding.push(path);
+    return { path, kind: 'markdown', bytes: file.bytes };
   });
 
   if (duplicates.size)
     errors.push(`Trùng đường dẫn giữa các nguồn: ${summarize([...duplicates])}. Hãy bỏ bớt một nguồn.`);
   if (sources.length && !docs.length && !errors.length)
-    errors.push('Không tìm thấy file .md hoặc .markdown nào.');
+    errors.push('Không tìm thấy file markdown hoặc Excel nào.');
   if (nestedZips.length) warnings.push(`Bỏ qua zip nằm bên trong: ${summarize(nestedZips)}.`);
   if (badEncoding.length)
     warnings.push(`Không phải UTF-8, chữ có thể hiện sai: ${summarize(badEncoding)}.`);

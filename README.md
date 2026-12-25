@@ -1,6 +1,6 @@
-# So sánh Markdown
+# So sánh tài liệu
 
-Xem các file `.md` đã thay đổi thế nào giữa hai bản, theo kiểu "Files changed" của GitHub. Mỗi bản có thể là zip, folder, file md lẻ hoặc trộn lẫn. Tất cả chạy trong trình duyệt, file không rời khỏi máy.
+Xem file markdown (`.md`) và Excel (`.xlsx`, `.xlsm`, `.xlsb`, `.xls`) đã thay đổi thế nào giữa hai bản, theo kiểu "Files changed" của GitHub. Mỗi bản có thể là zip, folder, file lẻ hoặc trộn lẫn. Tất cả chạy trong trình duyệt, file không rời khỏi máy.
 
 ## Dùng
 
@@ -14,6 +14,15 @@ npm run build
 ```
 
 Sau đó mở `dist/index.html`, bấm đúp là được, không cần server.
+
+## So sánh Excel
+
+- So giá trị và công thức của từng ô. Hàng, cột chen giữa được nhận ra, không làm phần còn lại bị báo đổi.
+- Không so: định dạng (màu, font, kiểu số), biểu đồ, hình ảnh, ghi chú, macro.
+- Hàng bị sắp xếp lại hiện thành xóa ở chỗ cũ, thêm ở chỗ mới.
+- File có mật khẩu không đọc được.
+
+Thư viện đọc Excel (SheetJS) lấy từ cdn.sheetjs.com vì bản trên npm đã cũ và có lỗ hổng.
 
 ## Phát triển
 

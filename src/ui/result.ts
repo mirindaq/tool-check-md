@@ -1,6 +1,8 @@
 import type { Comparison, Status } from '../core/types';
 import { h, number } from './dom';
-import { FileView, STATUS, type ViewOptions } from './file-view';
+import type { ViewOptions } from './body';
+import { FileView, STATUS } from './file-view';
+import { Notes, type Anchor } from './notes';
 import { renderTree } from './tree';
 
 export class ResultView {
@@ -15,8 +17,35 @@ export class ResultView {
   private toolbar = h('div', { class: 'toolbar' });
   private showing = h('span', { class: 'muted' });
   private content = h('div');
+  private viewed = new Set<string>();
+  private query = '';
+  private options: ViewOptions | null = null;
+  private tree: ReturnType<typeof renderTree> | null = null;
+  private notes = new Notes();
+  private notesButton = h('button', { type: 'button', click: () => this.notes.showAll() });
+  /** File hiện tại. `pinned`: vừa chuyển tới bằng phím hoặc cây, giữ nguyên tới khi người dùng tự cuộn,
+   *  vì trang ngắn không cuộn được file cuối lên đầu nên không suy ra từ vị trí cuộn được. */
+  private current = 0;
+  private pinned = false;
+  private progress = h('span', { class: 'progress' });
 
-  constructor(private el: HTMLElement) {}
+  constructor(private el: HTMLElement) {
+    this.notes.onChange = (file) => {
+      this.keepPlace(() => this.all.find((v) => v.path === file)?.refreshNotes());
+      this.drawProgress();
+    };
+    this.notes.onJump = (anchor) => this.jumpTo(anchor);
+    el.addEventListener('excelview', (event) => {
+      this.options!.excelView = (event as CustomEvent<ViewOptions['excelView']>).detail;
+      this.setOptions(this.options!);
+    });
+    addEventListener('keydown', (event) => this.onKey(event));
+  }
+
+  /** Nội dung đổi thì phải xem lại từ đầu. */
+  resetViewed() {
+    this.viewed.clear();
+  }
 
   clear() {
     this.stopTracking();
@@ -42,13 +71,15 @@ export class ResultView {
       unchanged ? h('span', { class: 'muted' }, `${number(unchanged)} file không đổi`) : null,
       this.showing,
     );
-    this.toolbar = h('div', { class: 'toolbar' }, summary, controls);
+    this.options = options;
+    this.toolbar = h('div', { class: 'toolbar' }, summary, files.length ? h('div', { class: 'review' }, this.progress, this.notesButton) : null, controls);
     this.showing.textContent = '';
     if (!files.length) {
       this.el.append(this.toolbar, h('p', { class: 'same' }, 'Hai bản giống nhau.'));
       return;
     }
-    this.all = files.map((file) => new FileView(file, options));
+    this.all = files.map((file) => new FileView(file, options, this.notes, (view, viewed) => this.setViewed(view, viewed)));
+    for (const view of this.all) if (this.viewed.has(view.path)) view.setViewed(true);
     this.el.append(this.toolbar, this.filters(), this.content);
     this.renderFiles();
     this.restorePlace(place);
@@ -76,30 +107,50 @@ export class ResultView {
       });
       group.append(button);
     }
+
+    const search = h('input', { type: 'search', placeholder: 'Tìm theo tên file', 'aria-label': 'Tìm theo tên file' });
+    search.value = this.query;
+    search.addEventListener('input', () => {
+      this.query = search.value;
+      this.renderFiles();
+    });
+    const fold = (open: boolean) => () => {
+      this.keepPlace(() => this.views.forEach((v) => v.setOpen(open)));
+    };
+    group.append(
+      h('span', { class: 'fold' },
+        h('button', { type: 'button', click: fold(false) }, 'Gập hết'),
+        h('button', { type: 'button', click: fold(true) }, 'Mở hết'),
+      ),
+    );
+    group.prepend(search);
     return group;
   }
 
   /** Dựng cây và danh sách cho các file qua được bộ lọc. */
   private renderFiles() {
     this.stopTracking();
-    this.views = this.all.filter((v) => !this.hidden.has(v.file.status));
+    const query = this.query.trim().normalize('NFC').toLowerCase();
+    this.views = this.all.filter((v) => !this.hidden.has(v.file.status) && v.path.toLowerCase().includes(query));
+    this.tree = null;
+    this.drawProgress();
     const hidden = this.all.length - this.views.length;
     this.showing.textContent = hidden ? `đang ẩn ${number(hidden)}` : '';
     if (!this.views.length) {
       this.content.replaceChildren(
-        h('p', { class: 'same' }, 'Mọi file thay đổi đang bị ẩn. Bấm một loại ở trên để hiện.'),
+        h('p', { class: 'same' }, query ? 'Không có file nào khớp với tên và bộ lọc đang chọn.' : 'Mọi file thay đổi đang bị ẩn. Bấm một loại ở trên để hiện.'),
       );
       return;
     }
 
     const { views } = this;
-    const tree = renderTree(views.map((v) => v.file), (index) => {
-      views[index].setOpen(true);
-      views[index].el.scrollIntoView();
-      tree.setCurrent(index);
-    });
+    const tree = renderTree(views.map((v) => v.file), (index) => this.goTo(index, true));
+    this.tree = tree;
+    this.drawProgress();
+    const hint = h('p', { class: 'keys' }, h('kbd', {}, 'J'), ' ', h('kbd', {}, 'K'), ' chuyển file, ', h('kbd', {}, 'V'), ' đã xem');
+    const side = h('aside', { class: 'side-nav' }, tree.el, hint);
     const list = h('div', { class: 'files' }, ...views.map((v) => v.el));
-    this.content.replaceChildren(h('div', { class: 'columns' }, tree.el, list));
+    this.content.replaceChildren(h('div', { class: 'columns' }, side, list));
 
     const byElement = new Map<Element, FileView>(views.map((v) => [v.el, v]));
     this.observer = new IntersectionObserver(
@@ -111,19 +162,81 @@ export class ResultView {
     );
     for (const view of views) this.observer.observe(view.el);
 
-    let current = -1;
+    this.current = 0;
+    this.pinned = false;
     let queued = false;
     const track = () => {
       queued = false;
+      if (this.pinned) return;
       const index = Math.max(0, this.currentIndex());
-      if (index !== current) tree.setCurrent((current = index));
+      if (index !== this.current) tree.setCurrent((this.current = index));
     };
     const onScroll = () => {
       if (!queued) requestAnimationFrame(track);
       queued = true;
     };
     this.cleanup = new AbortController();
-    addEventListener('scroll', onScroll, { passive: true, signal: this.cleanup.signal });
+    const { signal } = this.cleanup;
+    addEventListener('scroll', onScroll, { passive: true, signal });
+    for (const type of ['wheel', 'touchmove', 'pointerdown', 'keydown'])
+      addEventListener(type, () => (this.pinned = false), { passive: true, capture: true, signal });
+  }
+
+  private drawProgress() {
+    const done = this.all.filter((v) => this.viewed.has(v.path)).length;
+    this.progress.textContent = `Đã xem ${number(done)}/${number(this.all.length)}`;
+    this.progress.style.setProperty('--done', `${this.all.length ? (done / this.all.length) * 100 : 0}%`);
+    this.notesButton.textContent = this.notes.count ? `Góp ý (${number(this.notes.count)})` : 'Góp ý';
+    this.notesButton.classList.toggle('primary', this.notes.count > 0);
+    this.views.forEach((v, i) => this.tree?.mark(i, this.viewed.has(v.path), this.notes.countIn(v.path)));
+  }
+
+  private goTo(index: number, open = false) {
+    const view = this.views[index];
+    if (!view) return;
+    if (open) view.setOpen(true);
+    view.el.scrollIntoView();
+    this.current = index;
+    this.pinned = true;
+    this.tree?.setCurrent(index);
+  }
+
+  private setViewed(view: FileView, viewed: boolean) {
+    if (viewed) this.viewed.add(view.path);
+    else this.viewed.delete(view.path);
+    // Đang đọc giữa file dài mà gập lại thì đưa đầu file về dưới thanh công cụ
+    const scrolledPast = view.el.getBoundingClientRect().top < this.toolbar.getBoundingClientRect().bottom;
+    view.setViewed(viewed);
+    if (scrolledPast) view.el.scrollIntoView();
+    this.drawProgress();
+  }
+
+  private jumpTo(anchor: Anchor) {
+    const view = this.all.find((v) => v.path === anchor.file);
+    if (!view) return;
+    if (!this.views.includes(view)) {
+      this.hidden.delete(view.file.status);
+      this.query = '';
+      this.el.querySelector('.filters')?.replaceWith(this.filters());
+      this.renderFiles();
+    }
+    view.reveal(anchor.target);
+  }
+
+  private onKey(event: KeyboardEvent) {
+    if (!this.views.length || event.ctrlKey || event.metaKey || event.altKey) return;
+    if ((event.target as Element).closest?.('input:not([type=checkbox]), textarea, dialog')) return;
+    const index = this.current;
+    const key = event.key.toLowerCase();
+    if (key === 'j') this.goTo(Math.min(this.views.length - 1, index + 1));
+    else if (key === 'k') this.goTo(Math.max(0, index - 1));
+    else if (key === 'v') {
+      const view = this.views[index];
+      const viewed = !this.viewed.has(view.path);
+      this.setViewed(view, viewed);
+      if (viewed) this.goTo(Math.min(this.views.length - 1, index + 1));
+    } else return;
+    event.preventDefault();
   }
 
   private stopTracking() {
@@ -147,13 +260,13 @@ export class ResultView {
 
   private readingPlace() {
     const el = this.views[this.currentIndex()]?.el;
-    return el && { path: el.getAttribute('aria-label'), top: el.getBoundingClientRect().top };
+    return el && { path: this.views[this.currentIndex()].path, top: el.getBoundingClientRect().top };
   }
 
   /** So lại (ví dụ bật ẩn khoảng trắng) khi đang đọc giữa chừng: quay về đúng file đó. */
   private restorePlace(place: ReturnType<ResultView['readingPlace']>) {
     if (!place || place.top > this.toolbar.offsetHeight + 1) return;
-    const same = this.views.find((v) => v.el.getAttribute('aria-label') === place.path);
+    const same = this.views.find((v) => v.path === place.path);
     same?.render();
     if (same) scrollBy(0, same.el.getBoundingClientRect().top - place.top);
   }

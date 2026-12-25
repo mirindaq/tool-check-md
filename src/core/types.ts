@@ -1,9 +1,11 @@
+import type { SheetRow } from './cells';
+
 export interface RawFile {
   path: string;
   bytes: Uint8Array;
 }
 
-/** Một zip, folder hoặc file md lẻ người dùng đưa vào. Path của folder gồm cả tên folder gốc. */
+/** Một zip, folder hoặc file lẻ người dùng đưa vào. Path của folder gồm cả tên folder gốc. */
 export type Source =
   | { kind: 'zip'; name: string; bytes: Uint8Array }
   | { kind: 'folder'; name: string; files: RawFile[]; skipped: number; nestedZips: string[] }
@@ -11,7 +13,8 @@ export type Source =
 
 export interface Doc {
   path: string;
-  text: string;
+  kind: 'markdown' | 'excel';
+  bytes: Uint8Array;
 }
 
 export interface SideReport {
@@ -38,18 +41,60 @@ export interface TextLines {
   finalNewline: boolean;
 }
 
-export interface FileDiff {
+/** Chỉ số cột trong Excel ở mỗi bản; null là cột không có ở bản đó. */
+export interface ColumnPair {
+  a: number | null;
+  b: number | null;
+}
+
+export interface RowPair {
+  a: SheetRow | null;
+  b: SheetRow | null;
+  /** Vị trí trong SheetDiff.columns của các ô đã sửa */
+  changed: number[];
+}
+
+export interface SheetDiff {
+  name: string;
+  oldName: string;
+  status: Status;
+  columns: ColumnPair[];
+  rows: RowPair[];
+  changedCells: number;
+  changedRows: number;
+  addedRows: number;
+  deletedRows: number;
+  addedColumns: number;
+  deletedColumns: number;
+}
+
+interface FileDiffBase {
   status: Status;
   oldPath: string | null;
   newPath: string | null;
+  /** Số dòng (md) hoặc số hàng (Excel); dòng được sửa tính cả hai bên */
+  additions: number;
+  deletions: number;
+}
+
+export interface MarkdownDiff extends FileDiffBase {
+  kind: 'markdown';
   before: TextLines;
   after: TextLines;
   blocks: Block[];
-  additions: number;
-  deletions: number;
   /** Diff quá phức tạp nên phần giữa được coi là thay toàn bộ */
   approximate: boolean;
 }
+
+export interface ExcelDiff extends FileDiffBase {
+  kind: 'excel';
+  sheets: SheetDiff[];
+  unchangedSheets: string[];
+  /** Có khi không đọc được file ở một trong hai bản */
+  error?: string;
+}
+
+export type FileDiff = MarkdownDiff | ExcelDiff;
 
 export interface Comparison {
   files: FileDiff[];
