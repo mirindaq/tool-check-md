@@ -2,8 +2,17 @@ import type { Comparison, Status } from '../core/types';
 import { h, number } from './dom';
 import type { ViewOptions } from './body';
 import { FileView, STATUS } from './file-view';
-import { Notes, type Anchor } from './notes';
+import { Notes, type Anchor, type Note } from './notes';
 import { renderTree } from './tree';
+
+/** Phần trạng thái duyệt được giữ qua lần tải lại trang. */
+export interface ReviewState {
+  hidden: Status[];
+  query: string;
+  viewed: string[];
+  current: string | null;
+  notes: Note[];
+}
 
 export class ResultView {
   /** Mọi file thay đổi, kể cả file đang bị lọc */
@@ -19,6 +28,9 @@ export class ResultView {
   private content = h('div');
   private viewed = new Set<string>();
   private query = '';
+  /** File cần quay lại sau khi mở lại phiên */
+  private returnTo: string | null = null;
+  onState: () => void = () => {};
   private options: ViewOptions | null = null;
   private tree: ReturnType<typeof renderTree> | null = null;
   private notes = new Notes();
@@ -33,13 +45,39 @@ export class ResultView {
     this.notes.onChange = (file) => {
       this.keepPlace(() => this.all.find((v) => v.path === file)?.refreshNotes());
       this.drawProgress();
+      this.onState();
     };
+    this.notes.onDraft = () => this.onState();
+    this.notes.contentAt = (file, target) => this.all.find((v) => v.path === file)?.contentAt(target) ?? null;
     this.notes.onJump = (anchor) => this.jumpTo(anchor);
     el.addEventListener('excelview', (event) => {
       this.options!.excelView = (event as CustomEvent<ViewOptions['excelView']>).detail;
       this.setOptions(this.options!);
+      this.onState();
     });
     addEventListener('keydown', (event) => this.onKey(event));
+  }
+
+  exportState(): ReviewState {
+    return {
+      hidden: [...this.hidden],
+      query: this.query,
+      viewed: [...this.viewed],
+      current: this.views[this.current]?.path ?? this.returnTo,
+      notes: this.notes.export(),
+    };
+  }
+
+  importState(state: ReviewState) {
+    this.hidden = new Set(state.hidden);
+    this.query = state.query;
+    this.viewed = new Set(state.viewed);
+    this.returnTo = state.current;
+    this.notes.import(state.notes);
+  }
+
+  get noteCount() {
+    return this.notes.count;
   }
 
   /** Nội dung đổi thì phải xem lại từ đầu. */
@@ -79,10 +117,16 @@ export class ResultView {
       return;
     }
     this.all = files.map((file) => new FileView(file, options, this.notes, (view, viewed) => this.setViewed(view, viewed)));
-    for (const view of this.all) if (this.viewed.has(view.path)) view.setViewed(true);
+    for (const view of this.all) {
+      if (this.viewed.has(view.path)) view.setViewed(true);
+      view.refreshNotes();
+    }
     this.el.append(this.toolbar, this.filters(), this.content);
     this.renderFiles();
     this.restorePlace(place);
+    const back = this.views.findIndex((v) => v.path === this.returnTo);
+    this.returnTo = null;
+    if (back > 0) this.goTo(back);
   }
 
   private filters() {
@@ -104,6 +148,7 @@ export class ResultView {
         else this.hidden.delete(status);
         button.setAttribute('aria-pressed', String(!hide));
         this.renderFiles();
+        this.onState();
       });
       group.append(button);
     }
@@ -113,6 +158,7 @@ export class ResultView {
     search.addEventListener('input', () => {
       this.query = search.value;
       this.renderFiles();
+      this.onState();
     });
     const fold = (open: boolean) => () => {
       this.keepPlace(() => this.views.forEach((v) => v.setOpen(open)));
@@ -169,7 +215,10 @@ export class ResultView {
       queued = false;
       if (this.pinned) return;
       const index = Math.max(0, this.currentIndex());
-      if (index !== this.current) tree.setCurrent((this.current = index));
+      if (index !== this.current) {
+        tree.setCurrent((this.current = index));
+        this.onState();
+      }
     };
     const onScroll = () => {
       if (!queued) requestAnimationFrame(track);
@@ -199,6 +248,7 @@ export class ResultView {
     this.current = index;
     this.pinned = true;
     this.tree?.setCurrent(index);
+    this.onState();
   }
 
   private setViewed(view: FileView, viewed: boolean) {
@@ -209,6 +259,7 @@ export class ResultView {
     view.setViewed(viewed);
     if (scrolledPast) view.el.scrollIntoView();
     this.drawProgress();
+    this.onState();
   }
 
   private jumpTo(anchor: Anchor) {

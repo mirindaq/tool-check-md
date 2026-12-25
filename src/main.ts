@@ -1,9 +1,9 @@
 import type { CompareRequest, CompareResponse } from './core/types';
 import './style.css';
 import type { Layout, ViewOptions } from './ui/body';
+import { Session } from './session/session';
 import { h } from './ui/dom';
-
-import { ResultView } from './ui/result';
+import { ResultView, type ReviewState } from './ui/result';
 import { Side } from './ui/side';
 import CompareWorker from './worker?worker&inline';
 
@@ -37,9 +37,86 @@ function setCompact(compact: boolean) {
   changeButton.hidden = !compact;
 }
 
+let session: Session | null = null;
+let stateSaved = true;
+
+interface SavedState {
+  options: ViewOptions;
+  review: ReviewState;
+}
+
+function saveState() {
+  if (!session) return;
+  stateSaved = session.saveState({ options, review: result.exportState() } satisfies SavedState);
+  showSession();
+}
+
+async function saveSources() {
+  if (!session) return;
+  showSession('Đang lưu tạm…');
+  const saved = await session.saveSources({ before: before.sources, after: after.sources });
+  if (saved === 'saved') showSession('Đã lưu tạm, tải lại trang vẫn còn.');
+  else if (saved === 'too-large') showSession('File trên 300 MB nên không lưu tạm được. Tải lại trang thì góp ý còn, file phải thả lại.');
+  else if (saved === 'failed') showSession('Trình duyệt không lưu tạm được file. Tải lại trang thì góp ý còn, file phải thả lại.');
+}
+
+function showSession(text?: string) {
+  const inUse = before.sources.length > 0 || after.sources.length > 0 || result.noteCount > 0;
+  document.querySelector<HTMLElement>('.session')!.hidden = !inUse;
+  if (!stateSaved) text = 'Trình duyệt không lưu tạm được góp ý. Hãy copy ra trước khi tải lại trang.';
+  if (text !== undefined) $('session-status').textContent = text;
+}
+
+/** Mở lại phiên của tab này nếu vừa tải lại trang. */
+async function restoreSession() {
+  const started = await Session.start();
+  session = started.session;
+  const touched = before.sources.length > 0 || after.sources.length > 0;
+  const state = started.state as SavedState | null;
+  if (state && !touched) {
+    Object.assign(options, state.options);
+    result.importState(state.review);
+    syncControls();
+  }
+  if (touched) {
+    // Người dùng đã thả file mới trong lúc chờ: giữ file mới
+    saveState();
+    return saveSources();
+  }
+  if (started.sources) {
+    before.restore(started.sources.before);
+    after.restore(started.sources.after);
+    refresh();
+    showSession('Đã mở lại phiên trước khi tải lại trang.');
+  } else if (result.noteCount) {
+    showSession('Góp ý vẫn còn. Thả lại file để xem tiếp.');
+  }
+}
+
+$('clear-session').addEventListener('click', async () => {
+  const count = result.noteCount;
+  if (count && !confirm(`Xóa phiên sẽ xóa cả ${count} góp ý. Tiếp tục?`)) return;
+  const closing = session;
+  session = null;
+  try {
+    await closing?.clear();
+    location.reload();
+  } catch {
+    session = closing;
+    showSession('Chưa xóa được bản lưu tạm. Hãy thử lại, hoặc xóa dữ liệu trang trong cài đặt trình duyệt.');
+  }
+});
+
+addEventListener('beforeunload', (event) => {
+  if (!stateSaved && result.noteCount) event.preventDefault();
+});
+
 function changeSources() {
-  result.resetViewed();
+  // Đang xem mà đổi file thì phải duyệt lại; mới thả lại file sau khi tải trang thì không
+  if ($('result').hasChildNodes()) result.resetViewed();
   refresh();
+  saveState();
+  void saveSources();
 }
 
 function refresh() {
@@ -76,11 +153,12 @@ function receive(response: CompareResponse) {
 }
 
 function layoutButton(layout: Layout, label: string) {
-  const button = h('button', { type: 'button', 'aria-pressed': String(options.layout === layout) }, label);
+  const button = h('button', { type: 'button', 'data-layout': layout }, label);
   button.addEventListener('click', () => {
     options.layout = layout;
-    for (const b of layoutGroup.children) b.setAttribute('aria-pressed', String(b === button));
+    syncControls();
     result.setOptions(options);
+    saveState();
   });
   return button;
 }
@@ -91,8 +169,19 @@ const whitespace = h('input', { type: 'checkbox' });
 whitespace.addEventListener('change', () => {
   options.ignoreWhitespace = whitespace.checked;
   refresh();
+  saveState();
 });
 const controls = h('div', { class: 'controls' }, h('label', {}, whitespace, 'Ẩn thay đổi khoảng trắng'), layoutGroup);
+
+function syncControls() {
+  for (const button of layoutGroup.querySelectorAll('button'))
+    button.setAttribute('aria-pressed', String(button.dataset.layout === options.layout));
+  whitespace.checked = options.ignoreWhitespace;
+}
+syncControls();
+
+result.onState = saveState;
+void restoreSession();
 
 // Thả trượt ra ngoài hai ô thì trình duyệt không được mở file đó thay cho trang
 addEventListener('dragover', (event) => event.preventDefault());

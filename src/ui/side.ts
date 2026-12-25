@@ -28,6 +28,11 @@ export class Side {
     this.render();
   }
 
+  restore(sources: Source[]) {
+    this.sources = sources;
+    this.render();
+  }
+
   setReport(report: SideReport | null) {
     this.report = report;
     this.render();

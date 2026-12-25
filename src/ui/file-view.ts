@@ -50,7 +50,7 @@ export class FileView {
     this.viewedBox.addEventListener('change', () => onViewed(this, this.viewedBox.checked));
     const comment = () => {
       this.setOpen(true);
-      notes.open({ file: path, target: { kind: 'file' }, label: 'Cả file', quote: '' });
+      notes.open({ file: path, target: { kind: 'file' }, label: 'Cả file', quote: '', content: '' });
     };
     const stat =
       file.kind === 'excel'
@@ -73,7 +73,6 @@ export class FileView {
       this.body,
     );
     this.body.style.minHeight = `${this.content.estimatedHeight}px`;
-    this.drawFileNote();
   }
 
   setOpen(open: boolean) {
@@ -104,6 +103,10 @@ export class FileView {
   refreshNotes() {
     this.drawFileNote();
     if (this.rendered) this.content.refreshNotes();
+  }
+
+  contentAt(target: NoteTarget): string | null {
+    return target.kind === 'file' ? '' : this.content.contentAt(target);
   }
 
   reveal(target: NoteTarget) {

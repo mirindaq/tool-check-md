@@ -308,3 +308,9 @@ table.split td.num[data-line]:hover::before, table.unified td.num[data-line]:hov
   .file > header { flex-wrap: wrap; }
   .file > header h3 { flex-basis: 55%; }
 }
+
+.session { display: flex; align-items: center; gap: 10px; margin-left: auto; color: var(--muted); font-size: 13px; }
+.session button { padding: 2px 10px; font-size: 13px; }
+.note-stale { display: inline-block; margin-left: 8px; padding: 0 8px; border-radius: 99px; background: var(--warn-soft); color: var(--warn); font-size: 12px; }
+.notes-dialog .note-stale { margin-left: 0; }
+.notes-dialog li > div { grid-row: 2; }

@@ -23,3 +23,7 @@ _Avoid_: đổi tên, di chuyển, xóa + thêm mới
 **Ô sửa**:
 Ô Excel nằm ở hàng và cột có mặt trong cả hai Bản nhưng khác giá trị hoặc công thức. Ô thuộc hàng, cột thêm hoặc xóa không phải là ô sửa.
 _Avoid_: ô thay đổi
+
+**Phiên**:
+Toàn bộ việc đang làm trong một tab: hai Bản, góp ý, dấu đã xem. Sống qua lần tải lại trang và kết thúc khi đóng tab hoặc xóa phiên.
+_Avoid_: lịch sử, tài khoản

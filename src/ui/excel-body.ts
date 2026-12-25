@@ -3,7 +3,7 @@ import type { ExcelDiff, RowPair, SheetDiff } from '../core/types';
 import { columnName, type Cell } from '../core/cells';
 import type { Body, ViewOptions } from './body';
 import { h, number } from './dom';
-import type { Anchor, Notes, NoteTarget } from './notes';
+import { clip, type Anchor, type Notes, type NoteTarget } from './notes';
 
 const ROW_HEIGHT = 28;
 const ROW_HEADER_WIDTH = 52;
@@ -27,6 +27,8 @@ interface Pane {
 }
 
 const isNumeric = (cell: Cell | undefined) => cell?.raw !== undefined || /^-?[\d.,]+%?$/.test(cell?.text ?? '');
+
+const cellContent = (cell: Cell | undefined) => clip(cell ? `${cell.raw ?? cell.text}${cell.formula ? ` =${cell.formula}` : ''}` : '');
 
 /** Hai giá trị khác nhau nhưng hiển thị giống nhau (do làm tròn) thì hiện giá trị thật. */
 function display(cell: Cell | undefined, other: Cell | undefined): string {
@@ -99,6 +101,13 @@ export class ExcelBody implements Body {
 
   refreshNotes() {
     this.views.get(this.file.sheets[this.active])?.refreshNotes();
+  }
+
+  contentAt(target: NoteTarget) {
+    if (target.kind !== 'cell') return null;
+    const sheet = this.file.sheets.find((s) => s.name === target.sheet);
+    const row = sheet?.rows.find((r) => r[target.side]?.index === target.row)?.[target.side];
+    return row ? cellContent(row.cells[target.column]) : null;
   }
 
   reveal(target: NoteTarget) {
@@ -224,7 +233,8 @@ class SheetView {
       file: this.path,
       target: { kind: 'cell', sheet: this.sheet.name, side, row: index, column },
       label: `${this.sheet.name}!${columnName(column)}${index + 1}${side === 'a' ? ' (bản trước)' : ''}`,
-      quote: row.changed.includes(position.column) ? `${before || '(trống)'} → ${after || '(trống)'}` : after || before,
+      quote: clip(row.changed.includes(position.column) ? `${before || '(trống)'} → ${after || '(trống)'}` : after || before),
+      content: cellContent(side === 'a' ? a : b),
     };
   }
 

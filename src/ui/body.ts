@@ -16,6 +16,8 @@ export interface Body {
   draw(options: ViewOptions): void;
   /** Vẽ lại góp ý sau khi có góp ý được thêm, sửa hoặc xóa */
   refreshNotes(): void;
+  /** Nội dung hiện tại ở một chỗ góp ý; null nếu chỗ đó không còn */
+  contentAt(target: NoteTarget): string | null;
   /** Mở và cuộn tới chỗ được góp ý */
   reveal(target: NoteTarget): void;
 }

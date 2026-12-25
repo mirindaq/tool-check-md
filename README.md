@@ -15,6 +15,14 @@ npm run build
 
 Sau đó mở `dist/index.html`, bấm đúp là được, không cần server.
 
+## Lưu tạm
+
+Tải lại trang thì file, góp ý và dấu "Đã xem" vẫn còn. Tất cả nằm trong trình duyệt của người dùng, theo từng tab:
+
+- Góp ý, tùy chọn: `sessionStorage`.
+- File: IndexedDB, mã hóa AES-256-GCM, chìa nằm ở `sessionStorage` nên đóng tab là không đọc lại được. Bản mã hóa còn sót được xóa ở lần mở tool sau.
+- Nút "Xóa phiên" xóa ngay tất cả.
+
 ## So sánh Excel
 
 - So giá trị và công thức của từng ô. Hàng, cột chen giữa được nhận ra, không làm phần còn lại bị báo đổi.

@@ -12,9 +12,15 @@ export interface Anchor {
   label: string;
   /** Nội dung tại chỗ được góp ý */
   quote: string;
+  /** Nội dung của dòng hoặc ô lúc góp ý, để biết về sau nó có đổi không */
+  content: string;
 }
 
-interface Note {
+const MAX_CONTENT = 2000;
+/** Cắt ngắn nội dung giữ kèm góp ý. */
+export const clip = (text: string) => text.slice(0, MAX_CONTENT);
+
+export interface Note {
   anchor: Anchor;
   text: string;
   /** Có khi đang soạn hoặc sửa */
@@ -24,17 +30,32 @@ interface Note {
 const MAX_QUOTE = 160;
 const keyOf = (file: string, target: NoteTarget) => JSON.stringify([file, Object.values(target)]);
 
-/** Góp ý của người duyệt. Chỉ nằm trong bộ nhớ của tab, muốn giữ thì copy ra. */
+/** Góp ý của người duyệt. */
 export class Notes {
   private notes = new Map<string, Note>();
   private focusKey: string | null = null;
   onChange: (file: string) => void = () => {};
+  /** Gọi sau mỗi lần gõ phím trong ô soạn */
+  onDraft: () => void = () => {};
   onJump: (anchor: Anchor) => void = () => {};
+  /** Nội dung hiện tại ở một chỗ; null nếu chỗ đó không còn trong phần thay đổi */
+  contentAt: (file: string, target: NoteTarget) => string | null = () => null;
 
-  constructor() {
-    addEventListener('beforeunload', (event) => {
-      if (this.notes.size) event.preventDefault();
-    });
+  export = (): Note[] => [...this.notes.values()];
+
+  import(notes: Note[]) {
+    this.notes = new Map(notes.map((note) => [keyOf(note.anchor.file, note.anchor.target), note]));
+  }
+
+  private warning({ file, target, content }: Anchor): string | null {
+    const now = this.contentAt(file, target);
+    if (now === null) return 'Chỗ này không còn trong phần thay đổi';
+    return now === content ? null : 'Nội dung đã đổi từ lúc góp ý';
+  }
+
+  private warningTag(anchor: Anchor) {
+    const text = this.warning(anchor);
+    return text ? h('span', { class: 'note-stale' }, text) : null;
   }
 
   private saved() {
@@ -85,6 +106,7 @@ export class Notes {
         'div',
         { class: 'note-box' },
         h('span', { class: 'note-label' }, label),
+        this.warningTag(note.anchor),
         h('p', {}, note.text),
         h('div', { class: 'note-actions' },
           h('button', { type: 'button', click: () => this.open(note.anchor) }, 'Sửa'),
@@ -99,7 +121,10 @@ export class Notes {
     };
     const input = h('textarea', { rows: 3, 'aria-label': `Góp ý cho ${label}`, placeholder: 'Viết góp ý…' });
     input.value = note.draft;
-    input.addEventListener('input', () => (note.draft = input.value));
+    input.addEventListener('input', () => {
+      note.draft = input.value;
+      this.onDraft();
+    });
     input.addEventListener('keydown', (event) => {
       if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) this.save(key, note);
       else if (event.key === 'Escape') cancel();
@@ -135,7 +160,8 @@ export class Notes {
         const items = notes.map(({ anchor, text }) => {
           const flat = anchor.quote.replace(/\s+/g, ' ').trim();
           const quote = flat.length > MAX_QUOTE ? `${flat.slice(0, MAX_QUOTE)}…` : flat;
-          return `- ${anchor.label}${quote ? `: “${quote}”` : ''}\n  ${text.replace(/\n/g, '\n  ')}`;
+          const warning = this.warning(anchor);
+          return `- ${anchor.label}${quote ? `: “${quote}”` : ''}${warning ? ` (${warning.toLowerCase()})` : ''}\n  ${text.replace(/\n/g, '\n  ')}`;
         });
         return `${file}\n${items.join('\n')}`;
       })
@@ -171,7 +197,7 @@ export class Notes {
               h('li', {},
                 h('button', { type: 'button', class: 'jump', click: () => { dialog.close(); this.onJump(note.anchor); } },
                   note.anchor.file, h('span', { class: 'muted' }, note.anchor.label)),
-                h('p', {}, note.text),
+                h('div', {}, this.warningTag(note.anchor), h('p', {}, note.text)),
                 h('button', { type: 'button', class: 'remove', 'aria-label': `Xóa góp ý ${note.anchor.label}`, click: () => { this.remove(key, note); draw(); } }, '×'),
               )))
           : h('p', { class: 'muted' }, 'Bấm vào số dòng (markdown), chọn một ô (Excel) hoặc bấm “Góp ý” ở đầu file để viết.'),

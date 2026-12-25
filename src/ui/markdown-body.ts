@@ -2,7 +2,7 @@ import { alignLines, diffWords, type Span } from '../core/diff';
 import type { Block, MarkdownDiff } from '../core/types';
 import type { Body, Layout, ViewOptions } from './body';
 import { h, number } from './dom';
-import type { Notes, NoteTarget } from './notes';
+import { clip, type Notes, type NoteTarget } from './notes';
 
 const CONTEXT = 3;
 const EXPAND_STEP = 20;
@@ -77,7 +77,8 @@ export class MarkdownBody implements Body {
         file: path,
         target: { kind: 'line', side, line },
         label: `Dòng ${line + 1}${side === 'a' ? ' (bản trước)' : ''}`,
-        quote: (side === 'a' ? file.before : file.after).lines[line],
+        quote: clip(this.lineText(side, line) ?? ''),
+        content: clip(this.lineText(side, line) ?? ''),
       });
     });
     this.estimatedHeight = Math.min(file.additions + file.deletions + 2 * CONTEXT, LARGE_DIFF) * 22;
@@ -90,6 +91,15 @@ export class MarkdownBody implements Body {
   draw(options: ViewOptions) {
     this.options = options;
     this.redraw();
+  }
+
+  private lineText(side: 'a' | 'b', line: number): string | undefined {
+    return (side === 'a' ? this.file.before : this.file.after).lines[line];
+  }
+
+  contentAt(target: NoteTarget) {
+    const text = target.kind === 'line' ? this.lineText(target.side, target.line) : undefined;
+    return text === undefined ? null : clip(text);
   }
 
   refreshNotes() {
