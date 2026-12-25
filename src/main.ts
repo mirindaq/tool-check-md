@@ -114,7 +114,7 @@ addEventListener('beforeunload', (event) => {
 
 function changeSources() {
   // Đang xem mà đổi file thì phải duyệt lại; mới thả lại file sau khi tải trang thì không
-  if ($('result').hasChildNodes()) result.restart();
+  if ($('result').hasChildNodes()) result.resetViewed();
   refresh();
   saveState();
   void saveSources();
@@ -182,7 +182,6 @@ function syncControls() {
 syncControls();
 
 result.onState = saveState;
-result.sourceNames = () => [before, after].map((side) => side.sources.map((s) => s.name).join(', ')).join(' → ');
 void restoreSession();
 
 // Thả trượt ra ngoài hai ô thì trình duyệt không được mở file đó thay cho trang

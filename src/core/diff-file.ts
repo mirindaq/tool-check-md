@@ -1,14 +1,11 @@
 import { diffLines, splitLines } from './diff';
-import { digestExcel, digestMarkdown } from './digest';
 import { diffWorkbooks } from './excel-diff';
 import type { Pair } from './pair';
-import type { Digest, Doc, ExcelDiff, FileDiff, MarkdownDiff, Status } from './types';
+import type { Doc, ExcelDiff, FileDiff, MarkdownDiff, Status } from './types';
 import { decode } from './version';
 import { readWorkbook } from './workbook';
 
-const NO_DIGEST: Digest = { samples: [], total: 0, signature: null };
-
-type Common = { digest: Digest; status: Status; oldPath: string | null; newPath: string | null };
+type Common = { status: Status; oldPath: string | null; newPath: string | null };
 
 function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
   return a.length === b.length && a.every((byte, i) => byte === b[i]);
@@ -18,19 +15,13 @@ function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
 export function diffPair({ before, after }: Pair, ignoreWhitespace: boolean): FileDiff | null {
   if (before && after && sameBytes(before.bytes, after.bytes)) return null;
   const common: Common = {
-    digest: NO_DIGEST,
     status: !before ? 'added' : !after ? 'deleted' : 'modified',
     oldPath: before?.path ?? null,
     newPath: after?.path ?? null,
   };
-  if ((before ?? after)!.kind === 'excel') {
-    const diff = diffExcel(common, before, after, ignoreWhitespace);
-    if (diff) diff.digest = digestExcel(diff);
-    return diff;
-  }
-  const diff = diffMarkdown(common, before, after, ignoreWhitespace);
-  if (diff) diff.digest = digestMarkdown(diff, ignoreWhitespace);
-  return diff;
+  return (before ?? after)!.kind === 'excel'
+    ? diffExcel(common, before, after, ignoreWhitespace)
+    : diffMarkdown(common, before, after, ignoreWhitespace);
 }
 
 function diffMarkdown(common: Common, a: Doc | null, b: Doc | null, ignoreWhitespace: boolean): MarkdownDiff | null {

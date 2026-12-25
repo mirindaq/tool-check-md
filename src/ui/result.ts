@@ -3,13 +3,8 @@ import type { ViewOptions } from './body';
 import { h, number } from './dom';
 import { FileView, STATUS } from './file-view';
 import { Notes, type Anchor, type Note } from './notes';
-import { renderOverview } from './overview';
 import { renderTree } from './tree';
 
-const STEPS = { overview: 'Tổng quan', review: 'Duyệt', finish: 'Kết thúc' };
-type Step = keyof typeof STEPS;
-type Verdict = 'ok' | 'fix';
-const VERDICTS: Record<Verdict, string> = { ok: 'Ổn', fix: 'Cần sửa' };
 /** File sửa cần đọc kỹ nhất nên đứng trước, file xóa xuống cuối. */
 const REVIEW_ORDER: Status[] = ['modified', 'added', 'deleted'];
 const GROUP_TITLE: Record<Status, string> = { modified: 'File sửa', added: 'File mới', deleted: 'File bị xóa' };
@@ -21,26 +16,19 @@ export interface ReviewState {
   viewed: string[];
   current: string | null;
   notes: Note[];
-  step: Step;
   panelOpen: boolean;
-  verdict: Verdict | null;
-  comment: string;
 }
 
-/** Kết quả so sánh, đi theo ba bước: tổng quan, duyệt từng file, kết thúc. */
+/** Kết quả so sánh: cây file, nội dung thay đổi và danh sách góp ý. */
 export class ResultView {
   /** Mọi file thay đổi theo thứ tự duyệt, kể cả file đang bị lọc */
   private all: FileView[] = [];
   /** Các file qua được bộ lọc */
   private views: FileView[] = [];
-  private unchanged = 0;
-  private step: Step = 'overview';
   /** Giữ nguyên qua các lần so sánh */
   private hidden = new Set<Status>();
   private query = '';
   private viewed = new Set<string>();
-  private verdict: Verdict | null = null;
-  private comment = '';
   private panelOpen = false;
   private options: ViewOptions | null = null;
   private notes = new Notes();
@@ -55,8 +43,7 @@ export class ResultView {
   private tree: ReturnType<typeof renderTree> | null = null;
 
   private toolbar = h('div', { class: 'toolbar' });
-  private pages = { overview: h('div'), review: h('div'), finish: h('div') };
-  private overviewList = h('div');
+  private columns = h('div', { class: 'columns' });
   private treeSlot = h('div', { class: 'tree-slot' });
   private filterNote = h('p', { class: 'filter-note' });
   private fileList = h('div', { class: 'files' });
@@ -65,8 +52,6 @@ export class ResultView {
   private panelButton = h('button', { type: 'button', click: () => this.togglePanel() });
   private endNote = h('div', { class: 'end-note' });
   onState: () => void = () => {};
-  /** Tên hai bản, để ghi vào kết quả duyệt */
-  sourceNames: () => string = () => '';
 
   constructor(private el: HTMLElement) {
     this.notes.onChange = (file) => {
@@ -92,10 +77,7 @@ export class ResultView {
       viewed: [...this.viewed],
       current: this.views[this.current]?.path ?? this.returnTo,
       notes: this.notes.export(),
-      step: this.step,
       panelOpen: this.panelOpen,
-      verdict: this.verdict,
-      comment: this.comment,
     };
   }
 
@@ -105,21 +87,16 @@ export class ResultView {
     this.viewed = new Set(state.viewed);
     this.returnTo = state.current ?? null;
     this.notes.import(state.notes ?? []);
-    this.step = state.step ?? 'overview';
     this.panelOpen = state.panelOpen ?? false;
-    this.verdict = state.verdict ?? null;
-    this.comment = state.comment ?? '';
   }
 
   get noteCount() {
     return this.notes.count;
   }
 
-  /** Nội dung đổi thì phải duyệt lại từ đầu; góp ý vẫn giữ. */
-  restart() {
+  /** Nội dung đổi thì phải xem lại từ đầu; góp ý vẫn giữ. */
+  resetViewed() {
     this.viewed.clear();
-    this.verdict = null;
-    this.step = 'overview';
   }
 
   clear() {
@@ -133,16 +110,15 @@ export class ResultView {
     this.keepPlace(() => this.all.forEach((view) => view.update(options)));
   }
 
-  /** Một file thì không có gì để tổng quan, vào thẳng nội dung. */
+  /** Một file thì không cần cây, tìm kiếm hay bộ lọc. */
   private get single() {
     return this.all.length === 1;
   }
 
   show({ files, unchanged }: Comparison, options: ViewOptions, controls: HTMLElement) {
-    const place = this.step === 'review' ? this.readingPlace() : undefined;
+    const place = this.readingPlace();
     this.clear();
     this.options = options;
-    this.unchanged = unchanged;
     if (!files.length) {
       this.toolbar = h('div', { class: 'toolbar' }, this.menu(controls));
       this.el.append(this.toolbar, h('p', { class: 'same' }, `Hai bản giống nhau. Đã so ${number(unchanged)} file.`));
@@ -157,48 +133,28 @@ export class ResultView {
     if (this.single) {
       this.query = '';
       this.hidden.clear();
-      if (this.step === 'overview') this.step = 'review';
     }
     this.el.classList.toggle('single', this.single);
 
-    const steps = h('nav', { class: 'steps', 'aria-label': 'Các bước duyệt' });
-    for (const [step, label] of Object.entries(STEPS) as [Step, string][])
-      if (!(this.single && step === 'overview'))
-        steps.append(h('button', { type: 'button', 'data-step': step, click: () => this.goStep(step) }, label));
-    this.toolbar = h('div', { class: 'toolbar' }, steps, h('div', { class: 'toolbar-end' }, this.progress, this.panelButton, this.menu(controls)));
-
-    this.pages.overview.replaceChildren(this.headline(), this.filters(), this.overviewList);
+    const summary = h('p', { class: 'summary' },
+      h('strong', {}, `${number(files.length)} file thay đổi`),
+      unchanged ? h('span', { class: 'muted' }, `${number(unchanged)} file không đổi`) : null);
+    this.toolbar = h('div', { class: 'toolbar' }, summary, h('div', { class: 'toolbar-end' }, this.progress, this.panelButton, this.menu(controls)));
     const hint = h('p', { class: 'keys' },
       h('kbd', {}, 'J'), ' ', h('kbd', {}, 'K'), ' chuyển file', h('br'),
       h('kbd', {}, 'V'), ' đã xem, sang file kế', h('br'),
       'Bấm số dòng để góp ý dòng đó');
-    this.pages.review.replaceChildren(
-      h('div', { class: 'columns' },
-        this.single ? null : h('aside', { class: 'side-nav' }, this.searchBox(), this.filterNote, this.treeSlot, hint),
-        h('div', { class: 'reading' }, this.fileList, this.endNote),
-        this.panel,
-      ),
+    this.columns.replaceChildren(
+      ...(this.single ? [] : [h('aside', { class: 'side-nav' }, this.filters(), this.filterNote, this.treeSlot, hint)]),
+      h('div', { class: 'reading' }, this.fileList, this.endNote),
+      this.panel,
     );
-    this.el.append(this.toolbar, this.pages.overview, this.pages.review, this.pages.finish);
+    this.el.append(this.toolbar, this.columns);
     this.renderFiles();
-    this.showStep();
     this.restorePlace(place);
     const back = this.views.findIndex((v) => v.path === this.returnTo);
     this.returnTo = null;
-    if (back > 0 && this.step === 'review') this.goTo(back);
-    else if (back > 0) this.current = back;
-  }
-
-  private headline() {
-    const count = (status: Status) => this.all.filter((v) => v.file.status === status).length;
-    const parts: [number, string][] = [[count('modified'), 'sửa'], [count('added'), 'mới'], [count('deleted'), 'bị xóa']];
-    const text = parts.filter(([n]) => n).map(([n, label]) => `${number(n)} ${label}`).join(', ');
-    return h('div', { class: 'headline' },
-      h('div', {},
-        h('h2', {}, `${number(this.all.length)} file thay đổi`),
-        h('p', { class: 'muted' }, `${text}.${this.unchanged ? ` ${number(this.unchanged)} file không đổi.` : ''}`)),
-      h('button', { type: 'button', class: 'primary big', click: () => this.startReview() }, 'Bắt đầu duyệt'),
-    );
+    if (back > 0) this.goTo(back);
   }
 
   private menu(controls: HTMLElement) {
@@ -225,7 +181,6 @@ export class ResultView {
     search.value = this.query;
     search.addEventListener('input', () => {
       this.query = search.value;
-      for (const other of this.el.querySelectorAll<HTMLInputElement>('input[type=search]')) other.value = search.value;
       this.renderFiles();
       this.onState();
     });
@@ -263,7 +218,7 @@ export class ResultView {
     this.syncFilters();
   }
 
-  /** Dựng tổng quan, cây và danh sách cho các file qua được bộ lọc. */
+  /** Dựng cây và danh sách cho các file qua được bộ lọc. */
   private renderFiles() {
     this.stopTracking();
     const currentPath = this.views[this.current]?.path;
@@ -292,25 +247,6 @@ export class ResultView {
     if (views.length) this.startTracking();
   }
 
-  private drawOverview() {
-    if (!this.views.length) {
-      this.overviewList.replaceChildren(h('p', { class: 'same' }, 'Không có file nào khớp với bộ lọc.'));
-      return;
-    }
-    this.overviewList.replaceChildren(
-      renderOverview(this.views, {
-        isViewed: (view) => this.viewed.has(view.path),
-        noteCount: (view) => this.notes.countIn(view.path),
-        open: (view) => this.openFile(view),
-        setViewed: (views, viewed) => {
-          for (const view of views) this.applyViewed(view, viewed);
-          this.drawProgress();
-          this.onState();
-        },
-      }),
-    );
-  }
-
   private startTracking() {
     const byElement = new Map<Element, FileView>(this.views.map((v) => [v.el, v]));
     this.observer = new IntersectionObserver(
@@ -325,7 +261,7 @@ export class ResultView {
     let queued = false;
     const track = () => {
       queued = false;
-      if (this.pinned || this.step !== 'review') return;
+      if (this.pinned) return;
       const index = Math.max(0, this.currentIndex());
       if (index === this.current) return;
       this.current = index;
@@ -356,58 +292,44 @@ export class ResultView {
     this.observer?.disconnect();
   }
 
-  private goStep(step: Step) {
-    if (step === this.step) return;
-    this.step = step;
-    this.showStep();
-    if (step === 'review' && this.views.length) this.goTo(this.current);
-    else scrollTo(0, 0);
-    this.onState();
-  }
-
-  private showStep() {
-    for (const [step, page] of Object.entries(this.pages)) page.hidden = step !== this.step;
-    for (const button of this.toolbar.querySelectorAll<HTMLElement>('[data-step]'))
-      button.toggleAttribute('aria-current', button.dataset.step === this.step);
-    this.drawProgress();
-  }
-
-  private startReview() {
-    const next = this.views.findIndex((v) => !this.viewed.has(v.path));
-    this.current = Math.max(0, next);
-    this.goStep('review');
-  }
-
-  private openFile(view: FileView) {
-    if (!this.views.includes(view)) this.showAllFiles();
-    this.goStep('review');
-    this.goTo(this.views.indexOf(view), true);
-  }
-
   private drawProgress() {
     const done = this.all.filter((v) => this.viewed.has(v.path)).length;
     const left = this.all.length - done;
     this.progress.hidden = this.single;
     this.progress.textContent = `Đã xem ${number(done)}/${number(this.all.length)}`;
     this.progress.style.setProperty('--done', `${this.all.length ? (done / this.all.length) * 100 : 0}%`);
-    this.panelButton.hidden = this.step !== 'review';
     this.panelButton.textContent = `Danh sách góp ý (${number(this.notes.count)})`;
     this.panelButton.setAttribute('aria-expanded', String(this.panelOpen));
     this.views.forEach((v, i) => this.tree?.mark(i, this.viewed.has(v.path), this.notes.countIn(v.path)));
 
     this.panel.hidden = !this.panelOpen;
-    this.pages.review.classList.toggle('with-panel', this.panelOpen);
+    this.columns.classList.toggle('with-panel', this.panelOpen);
     if (this.panelOpen)
       this.panel.replaceChildren(
         h('div', { class: 'panel-head' }, h('h2', {}, 'Góp ý'), h('button', { type: 'button', 'aria-label': 'Đóng danh sách góp ý', click: () => this.togglePanel() }, '×')),
         this.notes.list(),
+        ...(this.notes.count ? [this.copyButton()] : []),
       );
-    this.endNote.replaceChildren(
-      h('p', {}, left && !this.single ? `Hết danh sách. Còn ${number(left)} file chưa xem.` : 'Bạn đã xem hết.'),
-      h('button', { type: 'button', class: left && !this.single ? '' : 'primary', click: () => this.goStep('finish') }, 'Sang bước kết thúc'),
-    );
-    if (this.step === 'overview') this.drawOverview();
-    if (this.step === 'finish') this.drawFinish(done);
+    this.endNote.hidden = this.single;
+    this.endNote.textContent = left ? `Hết danh sách. Còn ${number(left)} file chưa xem.` : 'Bạn đã xem hết.';
+  }
+
+  private copyButton() {
+    const status = h('p', { class: 'muted', role: 'status' });
+    const manual = h('textarea', { rows: 6, readonly: true, hidden: true, 'aria-label': 'Nội dung góp ý' });
+    const copy = async () => {
+      const text = this.notes.toText();
+      try {
+        await navigator.clipboard.writeText(text);
+        status.textContent = 'Đã copy. Dán vào chat hoặc email để gửi.';
+      } catch {
+        manual.hidden = false;
+        manual.value = text;
+        manual.select();
+        status.textContent = 'Trình duyệt chặn copy tự động, hãy nhấn Ctrl + C.';
+      }
+    };
+    return h('div', { class: 'send' }, h('button', { type: 'button', class: 'primary', click: () => void copy() }, 'Copy tất cả góp ý'), status, manual);
   }
 
   private togglePanel() {
@@ -416,68 +338,6 @@ export class ResultView {
       this.drawProgress();
     });
     this.onState();
-  }
-
-  /** Nội dung gửi cho người khác. */
-  private report(done: number): string {
-    const lines = [
-      this.verdict ? `Kết quả duyệt: ${VERDICTS[this.verdict]}` : null,
-      this.sourceNames(),
-      this.single ? null : `Đã xem ${number(done)}/${number(this.all.length)} file thay đổi`,
-      this.comment.trim() ? `\n${this.comment.trim()}` : null,
-      this.notes.count ? `\nGóp ý (${number(this.notes.count)}):\n\n${this.notes.toText()}` : null,
-    ];
-    return lines.filter((l) => l !== null).join('\n');
-  }
-
-  private drawFinish(done: number) {
-    const left = this.all.length - done;
-    const preview = h('pre', { class: 'preview', tabindex: 0, 'aria-label': 'Nội dung sẽ copy' });
-    const update = () => (preview.textContent = this.report(done));
-    const status = h('span', { class: 'muted', role: 'status' });
-    const copy = async () => {
-      try {
-        await navigator.clipboard.writeText(this.report(done));
-        status.textContent = 'Đã copy. Dán vào chat hoặc email để gửi.';
-      } catch {
-        getSelection()?.selectAllChildren(preview);
-        status.textContent = 'Trình duyệt chặn copy tự động. Nội dung đã được bôi đen, nhấn Ctrl + C.';
-      }
-    };
-    const verdict = h('div', { class: 'verdict', role: 'radiogroup', 'aria-label': 'Kết quả duyệt' });
-    for (const [value, label] of Object.entries(VERDICTS) as [Verdict, string][]) {
-      const input = h('input', { type: 'radio', name: 'verdict', value });
-      input.checked = this.verdict === value;
-      input.addEventListener('change', () => {
-        this.verdict = value;
-        update();
-        this.onState();
-      });
-      verdict.append(h('label', { class: value }, input, label));
-    }
-    const comment = h('textarea', { rows: 3, placeholder: 'Ví dụ: Nội dung ổn, chỉ cần sửa lại phần giá.', 'aria-label': 'Nhận xét chung' });
-    comment.value = this.comment;
-    comment.addEventListener('input', () => {
-      this.comment = comment.value;
-      update();
-      this.onState();
-    });
-    update();
-    this.pages.finish.replaceChildren(
-      h('div', { class: 'finish' },
-        h('div', {},
-          left && !this.single
-            ? h('p', { class: 'left-note' }, `Còn ${number(left)} file chưa xem. `, h('button', { type: 'button', class: 'link', click: () => this.startReview() }, 'Xem tiếp'))
-            : null,
-          h('h2', {}, 'Bạn thấy bản sau thế nào?'), verdict,
-          h('h2', {}, 'Nhận xét chung'), comment,
-          h('h2', {}, `Góp ý (${number(this.notes.count)})`), this.notes.list()),
-        h('div', { class: 'send' },
-          h('h2', {}, 'Nội dung gửi đi'), preview,
-          h('div', { class: 'send-actions' }, h('button', { type: 'button', class: 'primary big', click: () => void copy() }, 'Copy để gửi'), status),
-          h('p', { class: 'muted' }, 'Kết quả chỉ nằm trong tab này. Hãy copy trước khi đóng tab.')),
-      ),
-    );
   }
 
   private goTo(index: number, open = false) {
@@ -514,12 +374,13 @@ export class ResultView {
   private jumpTo(anchor: Anchor) {
     const view = this.all.find((v) => v.path === anchor.file);
     if (!view) return;
-    this.openFile(view);
+    if (!this.views.includes(view)) this.showAllFiles();
+    this.goTo(this.views.indexOf(view), true);
     view.reveal(anchor.target);
   }
 
   private onKey(event: KeyboardEvent) {
-    if (this.step !== 'review' || !this.views.length || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!this.views.length || event.ctrlKey || event.metaKey || event.altKey) return;
     if ((event.target as Element).closest?.('input:not([type=checkbox]), textarea')) return;
     const key = event.key.toLowerCase();
     const view = this.views[this.current];
@@ -538,7 +399,7 @@ export class ResultView {
 
   /** Dựng nội dung làm đổi chiều cao phía trên mà không xê dịch file đang đọc. */
   private keepPlace(change: () => void) {
-    const el = this.step === 'review' ? this.views[this.currentIndex()]?.el : undefined;
+    const el = this.views[this.currentIndex()]?.el;
     const top = el?.getBoundingClientRect().top ?? 0;
     change();
     if (el && scrollY > 0) scrollBy(0, el.getBoundingClientRect().top - top);
@@ -550,7 +411,7 @@ export class ResultView {
   }
 
   /** So lại (ví dụ bỏ qua dấu cách) khi đang đọc giữa chừng: quay về đúng file đó. */
-  private restorePlace(place: ReturnType<ResultView['readingPlace']> | undefined) {
+  private restorePlace(place: ReturnType<ResultView['readingPlace']>) {
     if (!place || place.top > this.toolbar.offsetHeight + 1) return;
     const same = this.views.find((v) => v.path === place.path);
     same?.render();

@@ -73,22 +73,7 @@ export interface Span {
   changed: boolean;
 }
 
-/** Một thay đổi trích ra để xem lướt. */
-export interface Sample {
-  label?: string;
-  before: Span[] | null;
-  after: Span[] | null;
-}
-
-export interface Digest {
-  samples: Sample[];
-  total: number;
-  /** Hai file có cùng giá trị là được sửa giống hệt nhau; null nếu không xét */
-  signature: string | null;
-}
-
 interface FileDiffBase {
-  digest: Digest;
   status: Status;
   oldPath: string | null;
   newPath: string | null;

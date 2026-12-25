@@ -25,13 +25,5 @@ _Avoid_: đổi tên, di chuyển, xóa + thêm mới
 _Avoid_: ô thay đổi
 
 **Phiên**:
-Toàn bộ việc đang làm trong một tab: hai Bản, góp ý, dấu đã xem, kết quả duyệt. Sống qua lần tải lại trang và kết thúc khi đóng tab hoặc xóa phiên.
+Toàn bộ việc đang làm trong một tab: hai Bản, góp ý, dấu đã xem. Sống qua lần tải lại trang và kết thúc khi đóng tab hoặc xóa phiên.
 _Avoid_: lịch sử, tài khoản
-
-**Cùng thay đổi**:
-Các file được sửa có phần chữ (hoặc ô) thêm, bớt giống hệt nhau theo cùng thứ tự, dù phần còn lại của file khác nhau. File mới và file bị xóa không xét.
-_Avoid_: trùng lặp, file giống nhau
-
-**Kết quả duyệt**:
-Kết luận của người duyệt về Bản sau: "Ổn" hoặc "Cần sửa", kèm nhận xét chung và các góp ý.
-_Avoid_: approve, reject
