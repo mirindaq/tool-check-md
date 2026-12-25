@@ -10,10 +10,11 @@ import CompareWorker from './worker?worker&inline';
 const $ = (id: string) => document.getElementById(id)!;
 const status = $('status');
 const sides = document.querySelector<HTMLElement>('.sides')!;
+const header = document.querySelector<HTMLElement>('.top')!;
 const changeButton = h('button', { type: 'button', class: 'change', hidden: true, click: () => setCompact(false) }, 'Đổi file');
 sides.append(changeButton);
 const result = new ResultView($('result'));
-const options: ViewOptions = { layout: 'split', ignoreWhitespace: false, excelView: 'grid' };
+const options: ViewOptions = { layout: 'split', ignoreWhitespace: false, excelView: 'list' };
 const before = new Side($('before'), 'Bản trước', changeSources);
 const after = new Side($('after'), 'Bản sau', changeSources);
 
@@ -33,7 +34,7 @@ function startWorker() {
 
 /** Có kết quả thì thu gọn phần chọn file, nhường chỗ cho nội dung cần xem. */
 function setCompact(compact: boolean) {
-  sides.classList.toggle('compact', compact);
+  header.classList.toggle('compact', compact);
   changeButton.hidden = !compact;
 }
 
@@ -55,7 +56,7 @@ async function saveSources() {
   if (!session) return;
   showSession('Đang lưu tạm…');
   const saved = await session.saveSources({ before: before.sources, after: after.sources });
-  if (saved === 'saved') showSession('Đã lưu tạm, tải lại trang vẫn còn.');
+  if (saved === 'saved') showSession('Đã lưu tạm trong tab này');
   else if (saved === 'too-large') showSession('File trên 300 MB nên không lưu tạm được. Tải lại trang thì góp ý còn, file phải thả lại.');
   else if (saved === 'failed') showSession('Trình duyệt không lưu tạm được file. Tải lại trang thì góp ý còn, file phải thả lại.');
 }
@@ -87,7 +88,7 @@ async function restoreSession() {
     before.restore(started.sources.before);
     after.restore(started.sources.after);
     refresh();
-    showSession('Đã mở lại phiên trước khi tải lại trang.');
+    showSession('Đã mở lại phiên trước');
   } else if (result.noteCount) {
     showSession('Góp ý vẫn còn. Thả lại file để xem tiếp.');
   }
@@ -113,7 +114,7 @@ addEventListener('beforeunload', (event) => {
 
 function changeSources() {
   // Đang xem mà đổi file thì phải duyệt lại; mới thả lại file sau khi tải trang thì không
-  if ($('result').hasChildNodes()) result.resetViewed();
+  if ($('result').hasChildNodes()) result.restart();
   refresh();
   saveState();
   void saveSources();
@@ -171,7 +172,7 @@ whitespace.addEventListener('change', () => {
   refresh();
   saveState();
 });
-const controls = h('div', { class: 'controls' }, h('label', {}, whitespace, 'Ẩn thay đổi khoảng trắng'), layoutGroup);
+const controls = h('div', { class: 'controls' }, h('label', {}, whitespace, 'Bỏ qua khác biệt chỉ do dấu cách'), h('div', { class: 'menu-row' }, 'Bố cục', layoutGroup));
 
 function syncControls() {
   for (const button of layoutGroup.querySelectorAll('button'))
@@ -181,6 +182,7 @@ function syncControls() {
 syncControls();
 
 result.onState = saveState;
+result.sourceNames = () => [before, after].map((side) => side.sources.map((s) => s.name).join(', ')).join(' → ');
 void restoreSession();
 
 // Thả trượt ra ngoài hai ô thì trình duyệt không được mở file đó thay cho trang

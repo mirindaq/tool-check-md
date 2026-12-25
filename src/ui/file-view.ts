@@ -1,4 +1,4 @@
-import type { ExcelDiff, FileDiff } from '../core/types';
+import type { ExcelDiff, FileDiff, MarkdownDiff } from '../core/types';
 import type { Body, ViewOptions } from './body';
 import { h, number } from './dom';
 import { ExcelBody } from './excel-body';
@@ -25,6 +25,13 @@ function excelStat(file: ExcelDiff): string {
   return parts.filter(([n]) => n).map(([n, label]) => `${number(n)} ${label}`).join(', ');
 }
 
+function lineStat({ additions, deletions }: MarkdownDiff): string {
+  const parts: [number, string][] = [[additions, 'dòng thêm'], [deletions, 'dòng bỏ']];
+  return parts.filter(([n]) => n).map(([n, label]) => `${number(n)} ${label}`).join(', ');
+}
+
+const NEXT = 'Đã xem, sang file kế';
+
 export class FileView {
   readonly el: HTMLElement;
   readonly path: string;
@@ -32,6 +39,7 @@ export class FileView {
   private fileNote = h('div', { class: 'file-note' });
   private toggle: HTMLButtonElement;
   private viewedBox = h('input', { type: 'checkbox' });
+  private viewedText = h('span', {}, NEXT);
   private rendered = false;
   private open = true;
   private content: Body;
@@ -55,7 +63,7 @@ export class FileView {
     const stat =
       file.kind === 'excel'
         ? h('span', { class: 'stat muted' }, excelStat(file))
-        : h('span', { class: 'stat' }, h('span', { class: 'plus' }, `+${number(file.additions)}`), ' ', h('span', { class: 'minus' }, `−${number(file.deletions)}`));
+        : h('span', { class: 'stat muted' }, lineStat(file));
     this.el = h(
       'article',
       { class: 'file', 'aria-label': path },
@@ -66,8 +74,8 @@ export class FileView {
         h('span', { class: `badge ${file.status}` }, status.label),
         h('h3', { title: moved ? `Bản trước: ${file.oldPath}` : undefined }, path),
         stat,
-        h('button', { type: 'button', class: 'comment', click: comment }, 'Góp ý'),
-        h('label', { class: 'viewed' }, this.viewedBox, 'Đã xem'),
+        h('button', { type: 'button', class: 'comment', click: comment }, 'Góp ý cả file'),
+        h('label', { class: 'viewed' }, this.viewedBox, this.viewedText),
       ),
       this.fileNote,
       this.body,
@@ -91,6 +99,7 @@ export class FileView {
 
   setViewed(viewed: boolean) {
     this.viewedBox.checked = viewed;
+    this.viewedText.textContent = viewed ? 'Đã xem' : NEXT;
     this.el.classList.toggle('is-viewed', viewed);
     this.setOpen(!viewed);
   }

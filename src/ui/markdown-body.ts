@@ -81,6 +81,20 @@ export class MarkdownBody implements Body {
         content: clip(this.lineText(side, line) ?? ''),
       });
     });
+    // Mỗi file chỉ chiếm một điểm dừng Tab; mũi tên lên xuống đi giữa các dòng, Enter để góp ý
+    this.el.addEventListener('keydown', (event) => {
+      const cell = (event.target as Element).closest<HTMLElement>('td.num[data-line]');
+      if (!cell) return;
+      if (event.key === 'Enter' || event.key === ' ') cell.click();
+      else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        const cells = [...this.el.querySelectorAll<HTMLElement>(`td.num[data-side="${cell.dataset.side}"][data-line]`)];
+        const next = cells[cells.indexOf(cell) + (event.key === 'ArrowDown' ? 1 : -1)];
+        if (!next) return;
+        cell.tabIndex = -1;
+        this.focusable(next).focus();
+      } else return;
+      event.preventDefault();
+    });
     this.estimatedHeight = Math.min(file.additions + file.deletions + 2 * CONTEXT, LARGE_DIFF) * 22;
     file.blocks.forEach((block, i) => {
       if (block.equal)
@@ -91,6 +105,13 @@ export class MarkdownBody implements Body {
   draw(options: ViewOptions) {
     this.options = options;
     this.redraw();
+  }
+
+  private focusable(cell: HTMLElement) {
+    cell.tabIndex = 0;
+    cell.setAttribute('role', 'button');
+    cell.setAttribute('aria-label', `Góp ý dòng ${cell.dataset.line}`);
+    return cell;
   }
 
   private lineText(side: 'a' | 'b', line: number): string | undefined {
@@ -152,6 +173,8 @@ export class MarkdownBody implements Body {
       ...(file.approximate ? [h('p', { class: 'note' }, 'File khác biệt quá nhiều nên phần giữa được hiện như thay toàn bộ.')] : []),
       table,
     );
+    const first = this.el.querySelector<HTMLElement>('td.num.add[data-line]') ?? this.el.querySelector<HTMLElement>('td.num.del[data-line]');
+    if (first) this.focusable(first);
     this.refreshNotes();
   }
 
@@ -226,11 +249,13 @@ export class MarkdownBody implements Body {
     );
   }
 
-  /** Tên mục chứa thay đổi ngay sau đoạn bị ẩn, để biết đang đọc phần nào. */
+  /** Tên mục chứa thay đổi kế tiếp sau đoạn bị ẩn, để biết đang đọc phần nào. */
   private section(block: Block) {
-    if (block === this.file.blocks[this.file.blocks.length - 1]) return null;
-    const visibleFrom = block.b1 - this.shown.get(block)!.tail;
-    const heading = this.headings.findLast((x) => x.line < visibleFrom);
+    const next = this.file.blocks[this.file.blocks.indexOf(block) + 1];
+    if (!next) return null;
+    // Chính dòng tiêu đề được thêm hoặc sửa thì tính là mục mới
+    const at = next.b1 > next.b0 ? next.b0 : next.b0 - 1;
+    const heading = this.headings.findLast((x) => x.line <= at);
     return heading ? h('span', { class: 'section' }, `Mục: ${heading.text}`) : null;
   }
 

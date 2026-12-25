@@ -9,17 +9,17 @@
   <body>
     <header class="top">
       <h1>So sánh tài liệu</h1>
-      <p>So sánh Excel và markdown trước, sau khi sửa. Mọi thứ chạy trên máy bạn, file không được gửi đi đâu.</p>
-      <div class="session" hidden>
-        <span id="session-status" role="status"></span>
-        <button type="button" id="clear-session" title="Xóa file, góp ý và dấu đã xem của tab này khỏi trình duyệt">Xóa phiên</button>
-      </div>
-    </header>
-    <main>
+      <p class="tagline">Xem file Excel, markdown đã đổi gì giữa hai bản, rồi góp ý. Mọi thứ chạy trên máy bạn, file không được gửi đi đâu.</p>
       <div class="sides">
         <section class="side" id="before" aria-label="Bản trước"></section>
         <section class="side" id="after" aria-label="Bản sau"></section>
       </div>
+      <div class="session" hidden>
+        <span id="session-status" role="status" title="Tải lại trang vẫn còn. Đóng tab là mất."></span>
+        <button type="button" id="clear-session" title="Xóa file, góp ý và dấu đã xem của tab này khỏi trình duyệt">Xóa phiên</button>
+      </div>
+    </header>
+    <main>
       <p id="status" role="status"></p>
       <div id="result"></div>
     </main>

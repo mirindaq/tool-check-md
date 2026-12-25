@@ -1,6 +1,8 @@
 import { diffArrays } from 'diff';
 import { tokenize } from './tokens';
-import type { Block, TextLines } from './types';
+import type { Block, Span, TextLines } from './types';
+
+export type { Span };
 
 const LINE_DIFF_TIMEOUT_MS = 3000;
 const WORD_DIFF_TIMEOUT_MS = 100;
@@ -118,11 +120,6 @@ export function alignLines(a: string[], b: string[]): [number, number][] {
   const wa = a.map(wordsOf);
   const wb = b.map(wordsOf);
   return alignBy(a.length, b.length, (i, j) => similarity(wa[i], wb[j]), LINE_SIMILARITY);
-}
-
-export interface Span {
-  text: string;
-  changed: boolean;
 }
 
 export function diffWords(a: string, b: string, ignoreWhitespace: boolean): { before: Span[]; after: Span[] } {

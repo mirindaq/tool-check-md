@@ -1,3 +1,4 @@
+import { byTreeOrder } from '../core/order';
 import type { FileDiff } from '../core/types';
 import { h, number } from './dom';
 import { STATUS } from './file-view';
@@ -17,7 +18,10 @@ function changeCount(file: FileDiff): string {
 
 export function renderTree(files: FileDiff[], onPick: (index: number) => void) {
   const root: Dir = { dirs: new Map(), files: [] };
-  files.forEach((file, index) => {
+  // Cây luôn xếp theo thư mục, dù danh sách duyệt xếp theo loại thay đổi
+  const order = files.map((_, i) => i).sort((x, y) => byTreeOrder(files[x], files[y]));
+  for (const index of order) {
+    const file = files[index];
     const parts = (file.newPath ?? file.oldPath!).split('/');
     const name = parts.pop()!;
     let dir = root;
@@ -26,7 +30,7 @@ export function renderTree(files: FileDiff[], onPick: (index: number) => void) {
       dir = dir.dirs.get(part)!;
     }
     dir.files.push({ name, index });
-  });
+  }
 
   const links: HTMLButtonElement[] = [];
   const counts: HTMLElement[] = [];
@@ -39,22 +43,29 @@ export function renderTree(files: FileDiff[], onPick: (index: number) => void) {
         name += `/${nextName}`;
         child = next;
       }
+      // Folder chỉ chứa đúng một file trùng tên (A-01/A-01.md) thì hiện thẳng file
+      const [only] = child.files;
+      if (!child.dirs.size && child.files.length === 1 && only.name.replace(/\.[^.]+$/, '') === name) {
+        ul.append(leaf(only));
+        continue;
+      }
       ul.append(h('li', {}, h('details', { open: true }, h('summary', { title: name }, name), list(child))));
     }
-    for (const { name, index } of dir.files) {
-      const { status } = files[index];
-      const { label, mark } = STATUS[status];
-      links[index] = h(
-        'button',
-        { type: 'button', title: name, click: () => onPick(index) },
-        h('span', { class: `mark ${status}`, role: 'img', 'aria-label': label, title: label }, mark),
-        h('span', { class: 'name' }, name),
-        (counts[index] = h('span', { class: 'tree-count' })),
-      );
-      counts[index].dataset.size = changeCount(files[index]);
-      ul.append(h('li', {}, links[index]));
-    }
+    for (const file of dir.files) ul.append(leaf(file));
     return ul;
+  };
+  const leaf = ({ name, index }: Dir['files'][number]) => {
+    const { status } = files[index];
+    const { label, mark } = STATUS[status];
+    links[index] = h(
+      'button',
+      { type: 'button', title: files[index].newPath ?? files[index].oldPath!, click: () => onPick(index) },
+      h('span', { class: `mark ${status}`, role: 'img', 'aria-label': label, title: label }, mark),
+      h('span', { class: 'name' }, name),
+      (counts[index] = h('span', { class: 'tree-count' })),
+    );
+    counts[index].dataset.size = changeCount(files[index]);
+    return h('li', {}, links[index]);
   };
   const el = h('nav', { class: 'tree', 'aria-label': 'File thay đổi' }, list(root));
 

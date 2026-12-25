@@ -6,6 +6,14 @@ Xem file markdown (`.md`) và Excel (`.xlsx`, `.xlsm`, `.xlsb`, `.xls`) đã tha
 
 Mở https://mirindaq.github.io/tool-check-md/ rồi thả bản trước và bản sau vào hai ô.
 
+Việc duyệt đi theo ba bước:
+
+1. **Tổng quan**: file nào đổi, đổi gì. Các file sửa giống hệt nhau được gom thành nhóm.
+2. **Duyệt**: đọc từng file, góp ý theo dòng, theo ô Excel hoặc cả file. Phím `J` `K` chuyển file, `V` đánh dấu đã xem rồi sang file kế.
+3. **Kết thúc**: chọn "Ổn" hoặc "Cần sửa", rồi copy kết quả để gửi.
+
+Chỉ có một file thay đổi thì vào thẳng bước Duyệt.
+
 Muốn dùng offline thì tự build:
 
 ```sh

@@ -1,4 +1,4 @@
-import { h, number } from './dom';
+import { h } from './dom';
 
 export type NoteTarget =
   | { kind: 'file' }
@@ -168,49 +168,17 @@ export class Notes {
       .join('\n\n');
   }
 
-  /** Hộp thoại liệt kê mọi góp ý. */
-  showAll() {
-    const dialog = h('dialog', { class: 'notes-dialog', 'aria-label': 'Góp ý' });
-    const draw = () => {
-      const notes = [...this.notes].filter(([, n]) => n.text);
-      const status = h('span', { class: 'muted', role: 'status' });
-      const copy = async () => {
-        const text = this.toText();
-        try {
-          await navigator.clipboard.writeText(text);
-          status.textContent = 'Đã copy, dán vào chat hoặc email là được.';
-        } catch {
-          const manual = h('textarea', { class: 'manual-copy', rows: 8, readonly: true, 'aria-label': 'Nội dung góp ý' });
-          manual.value = text;
-          dialog.append(manual);
-          manual.select();
-          status.textContent = 'Trình duyệt chặn copy tự động. Nhấn Ctrl + C.';
-        }
-      };
-      dialog.replaceChildren(
-        h('div', { class: 'dialog-head' },
-          h('h2', {}, notes.length ? `${number(notes.length)} góp ý` : 'Chưa có góp ý'),
-          h('button', { type: 'button', 'aria-label': 'Đóng', click: () => dialog.close() }, '×'),
-        ),
-        notes.length
-          ? h('ul', {}, ...notes.map(([key, note]) =>
-              h('li', {},
-                h('button', { type: 'button', class: 'jump', click: () => { dialog.close(); this.onJump(note.anchor); } },
-                  note.anchor.file, h('span', { class: 'muted' }, note.anchor.label)),
-                h('div', {}, this.warningTag(note.anchor), h('p', {}, note.text)),
-                h('button', { type: 'button', class: 'remove', 'aria-label': `Xóa góp ý ${note.anchor.label}`, click: () => { this.remove(key, note); draw(); } }, '×'),
-              )))
-          : h('p', { class: 'muted' }, 'Bấm vào số dòng (markdown), chọn một ô (Excel) hoặc bấm “Góp ý” ở đầu file để viết.'),
-        h('div', { class: 'dialog-foot' },
-          notes.length ? h('button', { type: 'button', class: 'primary', click: () => void copy() }, 'Copy tất cả') : null,
-          status,
-        ),
-      );
-    };
-    draw();
-    dialog.addEventListener('close', () => dialog.remove());
-    dialog.addEventListener('click', (event) => event.target === dialog && dialog.close());
-    document.body.append(dialog);
-    dialog.showModal();
+  /** Danh sách mọi góp ý, bấm vào để tới đúng chỗ. */
+  list(): HTMLElement {
+    const notes = [...this.notes].filter(([, n]) => n.text);
+    if (!notes.length)
+      return h('p', { class: 'muted' }, 'Chưa có góp ý. Khi duyệt, bấm vào số dòng, một ô Excel hoặc nút “Góp ý cả file” để viết.');
+    return h('ul', { class: 'note-list' }, ...notes.map(([key, note]) =>
+      h('li', {},
+        h('button', { type: 'button', class: 'jump', click: () => this.onJump(note.anchor) },
+          note.anchor.file, h('span', { class: 'muted' }, note.anchor.label)),
+        h('div', {}, this.warningTag(note.anchor), h('p', {}, note.text)),
+        h('button', { type: 'button', class: 'remove', 'aria-label': `Xóa góp ý ${note.anchor.label}`, click: () => this.remove(key, note) }, '×'),
+      )));
   }
 }
